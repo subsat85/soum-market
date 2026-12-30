@@ -9,24 +9,24 @@ import { byRecent, searchCustomers, useApp } from './state'
 export function SearchField({ value, onChange, placeholder = 'ابحث بالاسم أو رقم الهاتف', large }: { value: string; onChange: (v: string) => void; placeholder?: string; large?: boolean }) {
   return (
     <div className="relative">
-      <Search size={large ? 26 : 22} aria-hidden className="pointer-events-none absolute inset-y-0 start-4 my-auto text-soft" />
+      <Search size={large ? 26 : 22} aria-hidden className="pointer-events-none absolute inset-y-0 start-5 my-auto text-soft" />
       <input type="search" data-search enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label={placeholder} placeholder={placeholder}
-        value={value} onChange={(e) => onChange(e.target.value)} className={cx('input !ps-13 !pe-13', large && 'min-h-16 text-xl')} />
+        value={value} onChange={(e) => onChange(e.target.value)} className={cx('input !ps-14 !pe-14', large && '!min-h-18 !rounded-[1.6rem] !text-xl')} />
       {value && <button type="button" aria-label="مسح البحث" onClick={() => onChange('')} className="absolute inset-y-0 end-1 grid w-12 place-items-center text-soft"><X size={22} /></button>}
     </div>
   )
 }
 
 export function OverLimitTag() {
-  return <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warn-wash px-2 py-0.5 text-[.875rem] font-medium text-warn"><TriangleAlert size={15} aria-hidden />تجاوز الحد</span>
+  return <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 shadow-pressed text-[.875rem] font-medium text-warn"><TriangleAlert size={15} aria-hidden />تجاوز الحد</span>
 }
 
 export function CustomerRow({ c, onSelect, selected, trailing }: { c: Customer; onSelect: () => void; selected?: boolean; trailing?: ReactNode }) {
   const { settings } = useApp()
   const b = balanceOf(c)
   return (
-    <div className={cx('flex items-center', selected && 'bg-pen-wash')}>
-      <button type="button" onClick={onSelect} aria-current={selected || undefined} className="row-tap min-h-17 min-w-0 flex-1 px-4 py-2.5">
+    <div className={cx('flex items-center', selected && 'shadow-pressed')}>
+      <button type="button" onClick={onSelect} aria-current={selected || undefined} className="row-tap min-h-18 min-w-0 flex-1 px-5 py-2.5">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2"><span className="truncate text-lg font-semibold">{c.name}</span>{isOverLimit(c, settings) && <OverLimitTag />}</span>
           <span className="flex items-center gap-1.5 text-[.95rem] text-soft">
@@ -34,7 +34,7 @@ export function CustomerRow({ c, onSelect, selected, trailing }: { c: Customer; 
             {c.archivedAt !== null && <span className="ms-2 inline-flex items-center gap-1"><Archive size={15} aria-hidden />مؤرشف</span>}
           </span>
         </span>
-        {b === 0 ? <span className="shrink-0 font-medium text-paid">لا ذمم</span> : <Money fils={b} className="shrink-0 text-xl font-bold" />}
+        {b === 0 ? <span className="shrink-0 font-medium text-paid">لا ذمم</span> : <Money fils={b} className="shrink-0 text-[1.35rem] font-medium" />}
       </button>
       {trailing}
     </div>
@@ -53,13 +53,13 @@ export function CustomerPicker({ onPick, large, limit = 8, renderTrailing, empty
     <div>
       <SearchField value={q} onChange={setQ} large={large} />
       {searching || !emptyList ? (
-        <div className="sheet mt-3 overflow-hidden">
-          {!searching && active.length > 0 && <p className="px-4 pt-3 pb-1 font-medium text-soft">آخر العملاء</p>}
+        <div className="sheet mt-5 overflow-hidden">
+          {!searching && active.length > 0 && <p className="px-5 pt-4 pb-1 font-medium text-soft">آخر العملاء</p>}
           <ul className="divide-y divide-ruled" aria-label={searching ? 'نتائج البحث' : 'آخر العملاء'}>
             {list.map((c) => <li key={c.id}><CustomerRow c={c} onSelect={() => { setQ(''); onPick(c) }} trailing={renderTrailing?.(c)} /></li>)}
           </ul>
           {customers && !list.length && <Empty title={searching ? `لا يوجد عميل باسم «${q.trim()}»` : 'لا يوجد عملاء بعد'} />}
-          <button type="button" onClick={() => setAdding(true)} className="row-tap min-h-14 border-t border-ruled px-4 font-semibold text-pen"><UserPlus size={22} aria-hidden />{searching && !list.length ? `إضافة «${q.trim()}» كعميل جديد` : 'إضافة عميل جديد'}</button>
+          <button type="button" onClick={() => setAdding(true)} className="row-tap min-h-15 border-t border-ruled px-5 font-semibold text-pen"><UserPlus size={22} aria-hidden />{searching && !list.length ? `إضافة «${q.trim()}» كعميل جديد` : 'إضافة عميل جديد'}</button>
         </div>
       ) : emptyList}
       {adding && <CustomerForm initialText={list.length ? '' : q} onClose={() => setAdding(false)} onSaved={(c) => { setAdding(false); setQ(''); onPick(c) }} />}

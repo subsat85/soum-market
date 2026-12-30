@@ -2,6 +2,7 @@ import { CalendarDays, ChevronLeft, DatabaseBackup, FileText, History, House, Lo
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { HashRouter, Link, MemoryRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { getAuth } from './data/auth'
+import { ensureCatalog } from './data/products'
 import { applyUpdate, onUpdateReady } from './pwa'
 import Audit from './screens/Audit'
 import Backup from './screens/Backup'
@@ -13,7 +14,7 @@ import Home from './screens/Home'
 import Products from './screens/Products'
 import Reports from './screens/Reports'
 import Settings from './screens/Settings'
-import { cx, Empty, Notice, Page, ToastProvider } from './ui/kit'
+import { cx, Empty, Gem, GRADIENT, GradientDefs, Notice, Page, ToastProvider } from './ui/kit'
 import { AppStateProvider, useApp } from './ui/state'
 
 /** Set only when building a try-out copy for a sandboxed preview page. */
@@ -23,7 +24,7 @@ const Router = PREVIEW ? MemoryRouter : HashRouter
 export default function App() {
   const [gate, setGate] = useState<'loading' | 'setup' | 'locked' | 'open' | 'error'>('loading')
   const [entered, setEntered] = useState(false)
-  useEffect(() => { getAuth().then((a) => setGate(a ? 'locked' : 'setup')).catch((e) => { console.error(e); setGate('error') }) }, [])
+  useEffect(() => { ensureCatalog().then(getAuth).then((a) => setGate(a ? 'locked' : 'setup')).catch((e) => { console.error(e); setGate('error') }) }, [])
   const enter = () => { setEntered(true); setGate('open'); void navigator.storage?.persist?.().catch(() => {}) }
   const lock = useCallback(() => setGate('locked'), [])
 
@@ -31,6 +32,7 @@ export default function App() {
   if (gate === 'error') return <div className="mx-auto max-w-lg p-6 pt-20"><Notice tone="error"><p className="font-semibold">تعذّر فتح قاعدة البيانات على هذا الجهاز.</p><p>أغلق وضع التصفح الخاص إن كان مفعّلًا، وتأكد من وجود مساحة كافية، ثم أعد فتح التطبيق.</p></Notice></div>
   return (
     <>
+      <GradientDefs />
       {gate === 'setup' && <Setup onDone={enter} />}
       {gate === 'locked' && <LockScreen onUnlock={enter} />}
       {/* Kept mounted but hidden while locked, so a half-written entry is not lost. */}
@@ -103,24 +105,22 @@ function Shell({ active }: { active: boolean }) {
 
   return (
     <div className="flex h-dvh flex-col md:flex-row">
-      <nav aria-label="التنقل الرئيسي" className="scroll hidden shrink-0 flex-col bg-binding px-2 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-white md:flex md:w-24 xl:w-60 xl:px-3">
-        <Link to="/" aria-label="دفتر الذمم، الرئيسية" className="mb-3 block rounded-lg bg-sheet p-1 text-center text-ink xl:mb-4 xl:p-1.5">
-          <span className="block rounded border-2 border-debt/60 px-1 py-1.5 leading-tight font-bold max-xl:text-[.95rem] xl:py-2.5"><span className="xl:text-xl">دفتر الذمم</span>{settings.storeName && <span className="mt-0.5 block truncate text-[.925rem] font-medium text-soft max-xl:hidden">{settings.storeName}</span>}</span>
-        </Link>
-        <NavLink to="/debt/new" className={({ isActive }) => cx('nav-item mb-2 flex min-h-13 items-center justify-center gap-2 rounded-xl font-semibold max-xl:flex-col max-xl:gap-0.5 max-xl:py-2 max-xl:text-[.925rem]', isActive ? 'bg-sheet text-pen' : 'bg-white/14 active:bg-white/25')}><NotebookPen size={22} aria-hidden />تسجيل دين</NavLink>
-        <ul className="flex flex-1 flex-col gap-1">
+      <div className="hidden shrink-0 py-4 ps-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:block">
+        <nav aria-label="التنقل الرئيسي" className="sheet scroll no-bar flex h-full w-25 flex-col gap-1.5 px-2.5 py-4 xl:w-58 xl:px-4">
+          <Link to="/" className="mb-2 flex min-h-12 shrink-0 flex-col justify-center text-center leading-tight font-semibold xl:text-xl">دفتر الذمم{settings.storeName && <span className="mt-0.5 block truncate text-[.95rem] font-normal text-soft max-xl:hidden">{settings.storeName}</span>}</Link>
+          <NavLink to="/debt/new" className="btn btn-pen nav-item mb-2 shrink-0 max-xl:flex-col max-xl:gap-0.5 max-xl:!px-1 max-xl:py-2 max-xl:text-[.925rem]"><NotebookPen size={23} aria-hidden />تسجيل دين</NavLink>
           {NAV.map((n) => (
-            <li key={n.to}><NavLink to={n.to} end={n.end} className={({ isActive }) => cx('nav-item flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium max-xl:min-h-15 max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:px-1 max-xl:text-[.875rem]', isActive ? 'bg-white font-semibold text-pen' : 'text-white/88 active:bg-white/14')}>
-              <n.icon size={22} aria-hidden /><span className="max-xl:hidden">{n.label}</span><span className="leading-tight xl:hidden">{n.short ?? n.label}</span>
-            </NavLink></li>
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('nav-item flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 max-xl:min-h-15 max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:px-1 max-xl:text-[.875rem]', isActive ? 'font-semibold text-pen shadow-pressed' : 'font-medium text-ink active:shadow-pressed')}>
+              {({ isActive }) => <><n.icon size={23} color={isActive ? GRADIENT : '#5c5a63'} aria-hidden /><span className="max-xl:hidden">{n.label}</span><span className="leading-tight xl:hidden">{n.short ?? n.label}</span></>}
+            </NavLink>
           ))}
-        </ul>
-        <button type="button" onClick={lock} className="nav-item mt-2 flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium text-white/88 active:bg-white/14 max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:py-1.5 max-xl:text-[.875rem]"><Lock size={22} aria-hidden />قفل</button>
-      </nav>
+          <button type="button" onClick={lock} className="nav-item mt-auto flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 font-medium active:shadow-pressed max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:py-1.5 max-xl:text-[.875rem]"><Lock size={23} color="#5c5a63" aria-hidden />قفل</button>
+        </nav>
+      </div>
 
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
-        {PREVIEW && <p className="border-b border-ruled bg-warn-wash px-4 py-2 text-center text-[.95rem] font-medium text-warn">نسخة للتجربة. لا تُدخل بيانات حقيقية. تنزيل الملفات والمشاركة وفتح PDF لا تعمل هنا.</p>}
-        {update && <div className="flex items-center justify-between gap-3 border-b border-ruled bg-pen-wash px-5 py-2"><span className="font-medium">يتوفر تحديث للتطبيق. بياناتك لا تتأثر.</span><button type="button" className="btn btn-pen !min-h-11 !px-4" onClick={applyUpdate}><RefreshCw size={18} aria-hidden />تحديث</button></div>}
+        {PREVIEW && <p className="px-4 pt-3 text-center text-[.95rem] font-medium text-warn">نسخة للتجربة. لا تُدخل بيانات حقيقية. تنزيل الملفات والمشاركة وفتح PDF لا تعمل هنا.</p>}
+        {update && <div className="flex items-center plate mx-5 mt-4 justify-between gap-3 py-2 ps-5 pe-2"><span className="font-medium">يتوفر تحديث للتطبيق. بياناتك لا تتأثر.</span><button type="button" className="btn btn-pen !min-h-11 !px-4" onClick={applyUpdate}><RefreshCw size={18} aria-hidden />تحديث</button></div>}
         <div className="min-h-0 flex-1">
           <Routes>
             <Route path="/" element={<Home />} />
@@ -141,9 +141,9 @@ function Shell({ active }: { active: boolean }) {
       </main>
 
       {!entry && (
-        <nav aria-label="التنقل" className="grid shrink-0 grid-cols-5 border-t border-ruled bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="التنقل" className="z-10 grid shrink-0 grid-cols-5 rounded-t-[1.8rem] bg-desk pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_18px_rgb(62_56_74/.16),inset_0_1.5px_0_#fff] md:hidden">
           <Tab to="/" label="الرئيسية" icon={House} end /><Tab to="/customers" label="العملاء" icon={Users} />
-          <Link to="/debt/new" className="nav-item flex flex-col items-center justify-center py-1.5 text-[.875rem] font-semibold text-pen"><span className="grid size-10 place-items-center rounded-xl bg-pen text-white"><NotebookPen size={22} aria-hidden /></span>دين</Link>
+          <Link to="/debt/new" className="nav-item flex flex-col items-center justify-center py-1.5 text-[.875rem] font-semibold text-pen"><span className="btn-pen grid size-11 place-items-center rounded-2xl text-white"><NotebookPen size={22} aria-hidden /></span>دين</Link>
           <Tab to="/daily" label="الملخص" icon={CalendarDays} /><Tab to="/more" label="المزيد" icon={Menu} on={inMore} />
         </nav>
       )}
@@ -152,15 +152,15 @@ function Shell({ active }: { active: boolean }) {
 }
 
 function Tab({ to, label, icon: Icon, end, on }: { to: string; label: string; icon: typeof House; end?: boolean; on?: boolean }) {
-  return <NavLink to={to} end={end} className={({ isActive }) => cx('nav-item flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.875rem]', isActive || on ? 'font-semibold text-pen' : 'text-soft')}><Icon size={24} aria-hidden />{label}</NavLink>
+  return <NavLink to={to} end={end} className={({ isActive }) => cx('nav-item flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.875rem]', isActive || on ? 'font-semibold text-pen' : 'text-soft')}>{({ isActive }) => <><Icon size={24} color={isActive || on ? GRADIENT : undefined} aria-hidden />{label}</>}</NavLink>
 }
 
 function More() {
   const { lock } = useApp()
   return (
     <Page title="المزيد"><ul className="sheet divide-y divide-ruled overflow-hidden">
-      {NAV.slice(3).map((n) => <li key={n.to}><Link to={n.to} className="row-tap min-h-15 px-5 text-lg font-medium"><n.icon size={24} className="text-pen" aria-hidden /><span className="flex-1">{n.label}</span><ChevronLeft size={20} className="text-soft" aria-hidden /></Link></li>)}
-      <li><button type="button" onClick={lock} className="row-tap min-h-15 px-5 text-lg font-medium"><Lock size={24} className="text-pen" aria-hidden />قفل التطبيق</button></li>
+      {NAV.slice(3).map((n) => <li key={n.to}><Link to={n.to} className="row-tap min-h-17 px-5 text-lg font-medium"><Gem icon={n.icon} size={22} className="size-11" /><span className="flex-1">{n.label}</span><ChevronLeft size={20} className="text-soft" aria-hidden /></Link></li>)}
+      <li><button type="button" onClick={lock} className="row-tap min-h-17 px-5 text-lg font-medium"><Gem icon={Lock} size={22} className="size-11" />قفل التطبيق</button></li>
     </ul></Page>
   )
 }

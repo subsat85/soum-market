@@ -18,6 +18,20 @@ export interface Product {
   id: string
   name: string
   nameKey: string
+  categoryId: string
+  /** Position inside the category, chosen by the user. */
+  order: number
+  /** Hidden products stay in the catalogue but are not offered when recording a debt. */
+  active: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export interface Category {
+  id: string
+  name: string
+  nameKey: string
+  order: number
   createdAt: number
   updatedAt: number
 }
@@ -47,7 +61,7 @@ export interface Transaction {
   deletedAt: number | null
 }
 
-export type AuditEntity = 'customer' | 'transaction' | 'product' | 'settings' | 'backup'
+export type AuditEntity = 'customer' | 'transaction' | 'product' | 'category' | 'settings' | 'backup'
 export type AuditAction = 'update' | 'delete' | 'restore' | 'archive' | 'import'
 
 export interface AuditEntry {

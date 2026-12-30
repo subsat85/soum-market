@@ -22,18 +22,18 @@ export default function Settings() {
 
   return (
     <Page title="الإعدادات">
-      <div className="space-y-4">
+      <div className="space-y-6">
         <Section title="المحل">
-          <form className="flex flex-wrap items-end gap-3 p-5" onSubmit={(e) => { e.preventDefault(); void a.run(async () => { await saveSettings({ storeName: store }); toast('حُفظ اسم المحل') }) }}>
+          <form className="flex flex-wrap items-end gap-3 px-6 pt-3 pb-6" onSubmit={(e) => { e.preventDefault(); void a.run(async () => { await saveSettings({ storeName: store }); toast('حُفظ اسم المحل') }) }}>
             <div className="min-w-60 flex-1"><Field label="اسم المحل" hint="يظهر في كشف الحساب">{(f) => <input id={f} className="input" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)} />}</Field></div>
             <button type="submit" className="btn btn-pen" disabled={a.busy || store.trim() === settings.storeName}>حفظ الاسم</button>
             {a.error && <Notice tone="error" className="w-full">{a.error}</Notice>}
           </form>
         </Section>
         <Section title="تنبيه الذمم">
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 px-6 pt-3 pb-6">
             <label className="flex min-h-12 items-center justify-between gap-4 font-medium">تمييز العملاء الذين تجاوز رصيدهم الحد
-              <input type="checkbox" role="switch" className="size-7 shrink-0 accent-pen" checked={settings.alertEnabled} onChange={(e) => void b.run(() => saveSettings({ alertEnabled: e.target.checked }))} />
+              <input type="checkbox" role="switch" className="switch" checked={settings.alertEnabled} onChange={(e) => void b.run(() => saveSettings({ alertEnabled: e.target.checked }))} />
             </label>
             {settings.alertEnabled && <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void b.run(async () => { const n = parseFils(limit); if (!n) throw new AppError('أدخل حدًا أكبر من صفر.'); await saveSettings({ alertThresholdFils: n }); toast('حُفظ حد التنبيه') }) }}>
               <div className="min-w-60 flex-1"><Field label="الحد" hint="بالدينار">{(f) => <AmountInput system id={f} label="الحد بالدينار" className="input text-right" value={limit} onChange={setLimit} />}</Field></div>
@@ -43,7 +43,7 @@ export default function Settings() {
           </div>
         </Section>
         <Section title="القفل وكلمة السر">
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 px-6 pt-3 pb-6">
             <Field label="القفل التلقائي عند عدم الاستخدام">{(f) => <select id={f} className="input" value={settings.autoLockMinutes} onChange={(e) => void b.run(() => saveSettings({ autoLockMinutes: Number(e.target.value) }))}>{LOCK_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>
             <div className="flex flex-wrap gap-3">
               <button type="button" className="btn btn-plain" onClick={() => setPass(true)}><KeyRound size={20} aria-hidden />تغيير كلمة السر</button>

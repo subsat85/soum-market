@@ -18,10 +18,8 @@ function Cover({ children }: { children: ReactNode }) {
     <dialog ref={ref} className="lock scroll" aria-label="دفتر الذمم" onCancel={(e) => e.preventDefault()}>
       <div className="grid min-h-full place-items-center px-4 py-8">
         <div className="w-full max-w-md">
-          <div className="mx-auto mb-6 w-64 rounded-lg bg-sheet p-1.5 text-center text-ink">
-            <div className="rounded border-2 border-debt/60 px-4 py-3"><p className="text-2xl font-bold">دفتر الذمم</p></div>
-          </div>
-          <div className="rounded-2xl bg-sheet p-6 text-ink">{children}</div>
+          <div className="disc mx-auto mb-9 grid size-44 place-items-center"><p className="text-center text-3xl leading-tight font-medium">دفتر<br />الذمم</p></div>
+          <div className="sheet p-7 text-ink">{children}</div>
         </div>
       </div>
     </dialog>
@@ -33,7 +31,7 @@ export function RecoveryCode({ code, onDone }: { code: string; onDone: () => voi
   return (
     <div className="space-y-4">
       <div><h2 className="text-xl font-bold">احفظ رمز الاسترداد</h2><p className="mt-1 text-soft">إذا نسيت كلمة السر، فهذا الرمز هو الطريقة الوحيدة للدخول. لن يظهر مرة أخرى.</p></div>
-      <p dir="ltr" data-testid="recovery-code" className="rounded-xl bg-desk px-2 py-4 text-center text-[1.35rem] font-bold tracking-wide select-all">{code}</p>
+      <p dir="ltr" data-testid="recovery-code" className="well px-2 py-5 text-center text-[1.35rem] font-bold tracking-wide select-all">{code}</p>
       <p className="text-soft">اكتبه على ورقة واحفظها في مكان آمن بعيدًا عن الجهاز.</p>
       <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" className="size-6 accent-pen" checked={saved} onChange={(e) => setSaved(e.target.checked)} />كتبت الرمز وحفظته</label>
       <button type="button" className="btn btn-pen w-full" disabled={!saved} onClick={onDone}>متابعة</button>

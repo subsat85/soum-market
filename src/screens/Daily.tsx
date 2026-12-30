@@ -20,24 +20,24 @@ export default function Daily() {
 
   return (
     <Page title="الملخص اليومي" actions={day !== today && <button type="button" className="btn btn-plain" onClick={() => setDay(today)}>العودة إلى اليوم</button>}>
-      <div className="sheet flex items-center gap-2 p-2">
+      <div className="sheet flex items-center gap-2 p-3">
         <button type="button" aria-label="اليوم السابق" className="btn btn-plain !px-3" onClick={() => setDay(addDays(day, -1))}><ChevronRight size={24} /></button>
-        <label className="relative flex min-h-12 flex-1 items-center justify-center rounded-xl text-center text-lg font-semibold active:bg-desk">
+        <label className="relative flex min-h-12 flex-1 items-center justify-center rounded-2xl text-center text-xl font-medium active:shadow-pressed">
           {formatDayLong(day)}
           <input type="date" aria-label="اختر يومًا آخر" value={day} max={today} onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* the field opens its own picker */ } }} onChange={(e) => { const v = e.target.value; if (isDayKey(v)) setDay(v > today ? today : v) }} className="absolute inset-0 size-full cursor-pointer opacity-0" />
         </label>
         <button type="button" aria-label="اليوم التالي" className="btn btn-plain !px-3" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}><ChevronLeft size={24} /></button>
       </div>
       {s && <>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="sheet p-5"><p className="text-soft">الديون المسجّلة</p><p><Money fils={s.debtFils} unit className="text-[2rem] font-bold text-debt" /></p><p className="text-soft" data-testid="debt-count">{count(s.debtCount, 'عملية واحدة', 'عمليتان', 'عمليات')}</p></div>
-          <div className="sheet p-5"><p className="text-soft">الدفعات المستلمة</p><p><Money fils={s.paidFils} unit className="text-[2rem] font-bold text-paid" /></p><p className="text-soft" data-testid="paid-count">{count(s.paidCount, 'عملية واحدة', 'عمليتان', 'عمليات')}</p></div>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <div className="sheet px-6 py-5"><p className="text-soft">الديون المسجّلة</p><p><Money fils={s.debtFils} unit className="text-[2.6rem] font-light text-debt" /></p><p className="text-soft" data-testid="debt-count">{count(s.debtCount, 'عملية واحدة', 'عمليتان', 'عمليات')}</p></div>
+          <div className="sheet px-6 py-5"><p className="text-soft">الدفعات المستلمة</p><p><Money fils={s.paidFils} unit className="text-[2.6rem] font-light text-paid" /></p><p className="text-soft" data-testid="paid-count">{count(s.paidCount, 'عملية واحدة', 'عمليتان', 'عمليات')}</p></div>
         </div>
-        <div className="sheet mt-4 flex flex-wrap items-baseline justify-between gap-2 px-5 py-4">
+        <div className="sheet mt-6 flex flex-wrap items-baseline justify-between gap-2 px-6 py-5">
           <span>{s.netFils > 0 ? 'زادت الذمم بمقدار' : s.netFils < 0 ? 'نقصت الذمم بمقدار' : 'صافي التغيّر في الذمم'}</span>
-          <Money fils={Math.abs(s.netFils)} unit className="text-2xl font-bold" />
+          <Money fils={Math.abs(s.netFils)} unit className="text-3xl font-light" />
         </div>
-        <Section title="العمليات" className="mt-4">
+        <Section title="العمليات" className="mt-6">
           {s.txs.length ? <ul className="divide-y divide-ruled">{s.txs.map((t) => (
             <li key={t.id}><button type="button" className="row-tap min-h-16 px-5 py-2.5" onClick={() => setOpenTx(t.id)}>
               <span className="w-20 shrink-0 text-soft">{formatTime(t.occurredAt)}</span>

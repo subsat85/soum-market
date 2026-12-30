@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { createBackup, getLastBackupAt, markBackedUp, parseBackup, readAll, restoreBackup, summarize, type BackupSummary, type ParsedBackup } from '../data/backup'
 import { verifyBalances } from '../data/transactions'
+import { DEFAULT_CATALOG } from '../domain/catalog'
 import { formatDateTime } from '../domain/dates'
 import { canShareFile, downloadBlob, shareFile } from '../ui/files'
 import { cx, Modal, Money, Notice, Page, Section, useSubmit, useToast } from '../ui/kit'
@@ -35,10 +36,10 @@ export default function Backup() {
 
   return (
     <Page title="النسخ الاحتياطي">
-      <Notice tone="warn" className="mb-4">بياناتك محفوظة على هذا الجهاز فقط. مسح بيانات المواقع من إعدادات Safari، أو حذف التطبيق من الشاشة الرئيسية، يحذفها نهائيًا. النسخة الاحتياطية هي الطريقة الوحيدة لاستعادتها.</Notice>
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <Notice tone="warn" className="mb-6">بياناتك محفوظة على هذا الجهاز فقط. مسح بيانات المواقع من إعدادات Safari، أو حذف التطبيق من الشاشة الرئيسية، يحذفها نهائيًا. النسخة الاحتياطية هي الطريقة الوحيدة لاستعادتها.</Notice>
+      <div className="grid items-start gap-6 md:grid-cols-2">
         <Section title="تصدير نسخة">
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 px-6 pt-3 pb-6">
             <p>ملف واحد يضم العملاء والمنتجات والديون والدفعات والإعدادات وسجل التعديلات.</p>
             <p className="text-soft">{last ? `آخر تصدير: ${formatDateTime(last)}` : 'لم تُصدّر أي نسخة من هذا الجهاز.'}</p>
             <button type="button" className="btn btn-pen w-full" disabled={ex.busy} onClick={() => ex.run(async () => {
@@ -57,7 +58,7 @@ export default function Backup() {
           </div>
         </Section>
         <Section title="استعادة نسخة">
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 px-6 pt-3 pb-6">
             <p>يُفحص الملف أولًا، ثم ترى محتواه قبل استبدال أي شيء.</p>
             <input ref={input} type="file" accept=".json,application/json" className="hidden" aria-label="ملف النسخة الاحتياطية" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void pick(f) }} />
             <button type="button" className="btn btn-plain w-full" disabled={im.busy} onClick={() => input.current!.click()}><FileUp size={20} aria-hidden />{im.busy ? 'يجري فحص الملف' : 'اختيار ملف النسخة'}</button>
@@ -66,8 +67,8 @@ export default function Backup() {
           </div>
         </Section>
       </div>
-      <Section title="سلامة البيانات" className="mt-4">
-        <div className="space-y-4 p-5">
+      <Section title="سلامة البيانات" className="mt-6">
+        <div className="space-y-4 px-6 pt-3 pb-6">
           <p>{persisted === true ? 'منح المتصفح هذا التطبيق تخزينًا دائمًا.' : 'لم يؤكد المتصفح التخزين الدائم. إضافة التطبيق إلى الشاشة الرئيسية تقلل احتمال حذف البيانات تلقائيًا.'}</p>
           <button type="button" className="btn btn-plain" disabled={ck.busy} onClick={() => ck.run(async () => { const r = await verifyBalances(); setCheck(r.repaired ? `فُحص ${r.checked} حساب، وصُحّح مجموع ${r.repaired} منها حسب العمليات المسجّلة.` : `فُحص ${r.checked} حساب، وكل الأرصدة مطابقة للعمليات.`) })}><ShieldCheck size={20} aria-hidden />فحص الأرصدة</button>
           {check && <Notice tone="ok">{check}</Notice>}
@@ -79,13 +80,15 @@ export default function Backup() {
   )
 }
 
+const DEFAULT_COUNT = DEFAULT_CATALOG.reduce((n, c) => n + c.products.length, 0)
 const ROWS: [keyof BackupSummary, string][] = [['customers', 'العملاء'], ['products', 'المنتجات'], ['debts', 'الديون'], ['payments', 'الدفعات'], ['audit', 'سجل التعديلات']]
 
 function RestoreDialog({ file, current, onClose, onDone }: { file: ParsedBackup; current: BackupSummary; onClose: () => void; onDone: (m: string) => void }) {
   const [sure, setSure] = useState(false)
   const { busy, error, run } = useSubmit()
   const toast = useToast()
-  const hasData = current.customers + current.products > 0
+  // The untouched ready-made catalogue is not the user's work, so it needs no extra confirmation.
+  const hasData = current.customers > 0 || ![0, DEFAULT_COUNT].includes(current.products)
   return (
     <Modal title={hasData ? 'استبدال البيانات الحالية؟' : 'استعادة هذه النسخة؟'} onClose={onClose} busy={busy} width="36rem" footer={<>
       <button type="button" className={cx('btn flex-1', hasData ? 'btn-debt' : 'btn-pen')} disabled={busy || (hasData && !sure)} onClick={() => run(async () => { await restoreBackup(file); toast('اكتملت الاستعادة'); onDone(`استُعيدت نسخة ${formatDateTime(file.exportedAt)}: ${file.summary.customers} عميل، ${file.summary.debts} دين، ${file.summary.payments} دفعة.`) })}>{hasData ? 'استبدال البيانات' : 'استعادة النسخة'}</button>

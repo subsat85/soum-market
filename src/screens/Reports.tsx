@@ -81,12 +81,12 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
   return (
     <Page wide title="كشف حساب عميل" actions={<button type="button" className="btn btn-plain" onClick={onChange}>تغيير العميل</button>}>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6">
-        <div className="space-y-4 lg:sticky lg:top-0">
+        <div className="space-y-4 lg:sticky lg:top-7">
           <div className="sheet p-5">
             <h2 className="text-xl font-bold">{customer.name}</h2>
             <p className="text-soft">{customer.phone ? <bdi dir="ltr">{customer.phone}</bdi> : 'بدون رقم هاتف'}</p>
             <h3 className="mt-4 mb-2 font-medium">الفترة</h3>
-            <div className="grid grid-cols-2 gap-2">{PRESETS.map(([v, l]) => <button key={v} type="button" aria-pressed={preset === v} onClick={() => setPreset(v)} className={cx('min-h-12 rounded-xl border px-2 font-medium', v === 'all' && 'col-span-2', preset === v ? 'border-pen bg-pen text-white' : 'border-ruled')}>{l}</button>)}</div>
+            <div className="grid grid-cols-2 gap-3">{PRESETS.map(([v, l]) => <button key={v} type="button" aria-pressed={preset === v} onClick={() => setPreset(v)} className={cx('min-h-12 rounded-2xl px-2 font-medium', v === 'all' && 'col-span-2', preset === v ? 'btn-pen' : 'btn-plain')}>{l}</button>)}</div>
             {preset === 'custom' && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Field label="من">{(f) => <input id={f} type="date" className="input !px-3" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} />}</Field>
@@ -96,9 +96,9 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
           </div>
           {!valid && <Notice tone="error">تاريخ البداية يجب أن يكون قبل تاريخ النهاية.</Notice>}
           {failed && <Notice tone="error">تعذّر إنشاء ملف PDF. افتح التطبيق مرة واحدة مع إنترنت ثم أعد المحاولة.</Notice>}
-          <div className="space-y-2.5">
+          <div className="space-y-3.5">
             <button type="button" className="btn btn-paid min-h-14 w-full text-lg" disabled={!pdf} onClick={share}><Share2 size={22} aria-hidden />{pdf || failed || !valid ? 'مشاركة عبر WhatsApp' : 'يجري تجهيز الملف'}</button>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3.5">
               <button type="button" className="btn btn-plain !px-3" disabled={!pdf} onClick={() => pdf && downloadBlob(pdf.file, pdf.file.name)}><Download size={20} aria-hidden />تنزيل PDF</button>
               {pdf ? <a className="btn btn-plain !px-3" href={pdf.url} target="_blank" rel="noreferrer"><ExternalLink size={20} aria-hidden />فتح للطباعة</a> : <button type="button" className="btn btn-plain !px-3" disabled>فتح للطباعة</button>}
             </div>
@@ -109,9 +109,9 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
 
         {st && (
           <article className="sheet overflow-hidden" aria-label="معاينة الكشف">
-            <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ruled px-5 py-4"><h2 className="text-lg font-bold">معاينة</h2><p className="text-soft">{start || firstDay ? `من ${formatDay(start ?? firstDay!)} إلى ${formatDay(end)}` : `حتى ${formatDay(end)}`}</p></header>
-            <dl className="grid grid-cols-2 gap-y-4 bg-desk/60 px-5 py-4 md:grid-cols-4">
-              {([['الرصيد الافتتاحي', st.openingFils, ''], ['مجموع الديون', st.debtFils, 'text-debt'], ['مجموع الدفعات', st.paidFils, 'text-paid'], ['الرصيد الختامي', st.closingFils, '']] as const).map(([l, v, c]) => <div key={l}><dt className="text-[.95rem] text-soft">{l}</dt><dd><Money fils={v} className={cx('text-xl font-bold', c)} /></dd></div>)}
+            <header className="flex flex-wrap items-baseline justify-between gap-2 px-6 pt-5"><h2 className="text-xl font-semibold">معاينة</h2><p className="text-soft">{start || firstDay ? `من ${formatDay(start ?? firstDay!)} إلى ${formatDay(end)}` : `حتى ${formatDay(end)}`}</p></header>
+            <dl className="grid grid-cols-2 gap-y-4 px-6 py-4 md:grid-cols-4">
+              {([['الرصيد الافتتاحي', st.openingFils, ''], ['مجموع الديون', st.debtFils, 'text-debt'], ['مجموع الدفعات', st.paidFils, 'text-paid'], ['الرصيد الختامي', st.closingFils, '']] as const).map(([l, v, c]) => <div key={l}><dt className="text-[.95rem] text-soft">{l}</dt><dd><Money fils={v} className={cx('text-[1.35rem] font-medium', c)} /></dd></div>)}
             </dl>
             {st.rows.length ? (
               <table className="w-full border-t border-ruled">
@@ -135,9 +135,9 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
         <Modal title="الإرسال عبر WhatsApp يدويًا" onClose={() => setManual(false)} width="32rem">
           <p className="mb-4">المتصفح لا يستطيع إرفاق الملف بنفسه، لذلك تُرفقه أنت داخل المحادثة.</p>
           <ol className="space-y-3">
-            <li className="flex items-center justify-between gap-3 rounded-xl border border-ruled p-3"><span><b>1.</b> نزّل ملف PDF</span><button type="button" className="btn btn-plain" onClick={() => downloadBlob(pdf.file, pdf.file.name)}><Download size={20} aria-hidden />تنزيل</button></li>
-            <li className="flex items-center justify-between gap-3 rounded-xl border border-ruled p-3"><span><b>2.</b> {wa ? 'افتح محادثة العميل' : 'افتح WhatsApp واختر العميل'}</span><a className="btn btn-paid" target="_blank" rel="noreferrer" href={`https://wa.me/${wa ?? ''}?text=${encodeURIComponent(message)}`}><MessageCircle size={20} aria-hidden />فتح</a></li>
-            <li className="rounded-xl border border-ruled p-3"><b>3.</b> أرفق الملف من «التنزيلات» ثم اضغط إرسال</li>
+            <li className="flex items-center justify-between gap-3 plate p-3.5 ps-5"><span><b>1.</b> نزّل ملف PDF</span><button type="button" className="btn btn-plain" onClick={() => downloadBlob(pdf.file, pdf.file.name)}><Download size={20} aria-hidden />تنزيل</button></li>
+            <li className="flex items-center justify-between gap-3 plate p-3.5 ps-5"><span><b>2.</b> {wa ? 'افتح محادثة العميل' : 'افتح WhatsApp واختر العميل'}</span><a className="btn btn-paid" target="_blank" rel="noreferrer" href={`https://wa.me/${wa ?? ''}?text=${encodeURIComponent(message)}`}><MessageCircle size={20} aria-hidden />فتح</a></li>
+            <li className="plate p-3.5 ps-5"><b>3.</b> أرفق الملف من «التنزيلات» ثم اضغط إرسال</li>
           </ol>
         </Modal>
       )}

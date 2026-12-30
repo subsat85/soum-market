@@ -1,15 +1,17 @@
+import { defaultCategories, placeOldProducts } from '../domain/catalog'
 import { AppError } from '../domain/errors'
 import { isValidAmount, sumFils } from '../domain/money'
 import { phoneKey, searchKey } from '../domain/text'
-import { DEFAULT_SETTINGS, type AuditEntry, type Customer, type Product, type Settings, type Transaction, type TxItem } from '../domain/types'
+import { DEFAULT_SETTINGS, type AuditEntry, type Category, type Customer, type Product, type Settings, type Transaction, type TxItem } from '../domain/types'
 import { db, writeAudit } from './db'
 import { getSettings } from './settings'
 import { totalsOf } from './transactions'
 
 export const BACKUP_FORMAT = 'smart-debt-book-backup'
-export const BACKUP_VERSION = 1
+/** 2 added product categories, order and hiding. Files of version 1 are still accepted. */
+export const BACKUP_VERSION = 2
 
-export interface BackupData { customers: Customer[]; products: Product[]; transactions: Transaction[]; settings: Settings; audit: AuditEntry[] }
+export interface BackupData { customers: Customer[]; categories: Category[]; products: Product[]; transactions: Transaction[]; settings: Settings; audit: AuditEntry[] }
 export interface BackupSummary { customers: number; products: number; debts: number; payments: number; audit: number; balanceFils: number }
 export interface BackupFile {
   format: typeof BACKUP_FORMAT
@@ -40,8 +42,9 @@ export function summarize(d: BackupData): BackupSummary {
 }
 
 export async function readAll(): Promise<BackupData> {
-  return db.transaction('r', db.customers, db.products, db.transactions, db.settings, db.audit, async () => ({
+  return db.transaction('r', [db.customers, db.categories, db.products, db.transactions, db.settings, db.audit], async () => ({
     customers: await db.customers.toArray(),
+    categories: await db.categories.toArray(),
     products: await db.products.toArray(),
     transactions: await db.transactions.toArray(),
     settings: await getSettings(),
@@ -84,7 +87,7 @@ function list(v: unknown, what: string): Obj[] {
 }
 
 /** Rebuilds every record field by field, so unknown or malformed fields never reach the database. */
-function parseData(raw: unknown): BackupData {
+function parseData(raw: unknown, version: number): BackupData {
   need(isObj(raw), 'لا يحتوي على بيانات')
 
   const customers = list(raw.customers, 'العملاء').map((c): Customer => {
@@ -96,10 +99,26 @@ function parseData(raw: unknown): BackupData {
   })
   uniqueIds(customers, 'سجلات عملاء')
 
-  const products = list(raw.products, 'المنتجات').map((p): Product => {
-    need(isId(p.id) && isStr(p.name) && p.name.trim() !== '' && isTime(p.createdAt) && isTime(p.updatedAt), 'سجل منتج تالف')
+  const isOrder = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+  const base = (p: Obj, what: string) => {
+    need(isId(p.id) && isStr(p.name) && p.name.trim() !== '' && isTime(p.createdAt) && isTime(p.updatedAt), `سجل ${what} تالف`)
     return { id: p.id, name: p.name, nameKey: searchKey(p.name), createdAt: p.createdAt, updatedAt: p.updatedAt }
-  })
+  }
+  let categories: Category[]
+  let products: Product[]
+  if (version === 1) {
+    categories = defaultCategories(Date.now())
+    products = placeOldProducts(list(raw.products, 'المنتجات').map((p) => base(p, 'منتج')))
+  } else {
+    categories = list(raw.categories, 'الأقسام').map((c) => { need(isOrder(c.order), 'ترتيب قسم غير صحيح'); return { ...base(c, 'قسم'), order: c.order } })
+    uniqueIds(categories, 'سجلات أقسام')
+    const known = new Set(categories.map((c) => c.id))
+    products = list(raw.products, 'المنتجات').map((p) => {
+      need(isStr(p.categoryId) && known.has(p.categoryId), 'منتج في قسم غير موجود')
+      need(isOrder(p.order) && typeof p.active === 'boolean', 'ترتيب منتج غير صحيح')
+      return { ...base(p, 'منتج'), categoryId: p.categoryId, order: p.order, active: p.active }
+    })
+  }
   uniqueIds(products, 'سجلات منتجات')
 
   const byId = new Map(customers.map((c) => [c.id, c]))
@@ -139,7 +158,7 @@ function parseData(raw: unknown): BackupData {
   })
   uniqueIds(audit, 'سجلات تعديل')
 
-  return { customers, products, transactions, settings, audit }
+  return { customers, categories, products, transactions, settings, audit }
 }
 
 export interface ParsedBackup { exportedAt: number; summary: BackupSummary; data: BackupData }
@@ -153,17 +172,17 @@ export async function parseBackup(text: string): Promise<ParsedBackup> {
   need(isStr(f.checksum) && (await sha256(JSON.stringify(f.data))) === f.checksum, 'المحتوى تغيّر أو تلف بعد التصدير')
   const exportedAt = Date.parse(String(f.exportedAt))
   need(Number.isFinite(exportedAt), 'تاريخ التصدير غير صحيح')
-  // Future formats: convert older `f.data` to the current shape here, version by version.
-  const data = parseData(f.data)
+  const data = parseData(f.data, f.version as number)
   return { exportedAt, summary: summarize(data), data }
 }
 
 /** Replaces everything in one transaction: either the whole copy is restored or nothing changes. */
 export async function restoreBackup(b: ParsedBackup): Promise<void> {
-  await db.transaction('rw', [db.customers, db.products, db.transactions, db.settings, db.audit], async () => {
-    const before = summarize({ customers: await db.customers.toArray(), products: await db.products.toArray(), transactions: await db.transactions.toArray(), settings: DEFAULT_SETTINGS, audit: await db.audit.toArray() })
-    await Promise.all([db.customers.clear(), db.products.clear(), db.transactions.clear(), db.settings.clear(), db.audit.clear()])
+  await db.transaction('rw', [db.customers, db.categories, db.products, db.transactions, db.settings, db.audit], async () => {
+    const before = summarize({ customers: await db.customers.toArray(), categories: [], products: await db.products.toArray(), transactions: await db.transactions.toArray(), settings: DEFAULT_SETTINGS, audit: await db.audit.toArray() })
+    await Promise.all([db.customers.clear(), db.categories.clear(), db.products.clear(), db.transactions.clear(), db.settings.clear(), db.audit.clear()])
     await db.customers.bulkAdd(b.data.customers)
+    await db.categories.bulkAdd(b.data.categories)
     await db.products.bulkAdd(b.data.products)
     await db.transactions.bulkAdd(b.data.transactions)
     await db.settings.add(b.data.settings)

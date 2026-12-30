@@ -9,11 +9,11 @@ test('daily work: debts, payments, edits, deletes, balances, persistence', async
 
   // Typed total of 10 JOD, with product names and no prices
   await page.getByRole('button', { name: 'تسجيل دين' }).click()
-  await page.getByRole('button', { name: '1', exact: true }).click()
-  await page.getByRole('button', { name: '0', exact: true }).click()
+  const phone = test.info().project.name === 'iphone'
+  if (phone) await page.getByLabel('مبلغ الدين بالدينار').fill('10')
+  else for (const k of ['1', '0']) await page.getByRole('button', { name: k, exact: true }).click()
   for (const p of ['أرز', 'سكر', 'شيبس', 'عصير']) {
-    await page.getByLabel('ابحث عن منتج أو أضف جديدًا').fill(p)
-    await page.getByRole('button', { name: 'إضافة', exact: true }).click()
+    await page.getByRole('button', { name: p, exact: true }).click()
     await expect(page.getByRole('button', { name: p, exact: true })).toHaveAttribute('aria-pressed', 'true')
   }
   // Rapid repeated taps save once
@@ -25,9 +25,9 @@ test('daily work: debts, payments, edits, deletes, balances, persistence', async
 
   // Product total through the keypad: 12.5 + 7.5 = 20
   await page.getByRole('button', { name: 'تسجيل دين' }).click()
-  await page.getByRole('button', { name: 'من المنتجات' }).click()
+  await page.getByRole('button', { name: 'حسب الأسعار' }).click()
   await page.getByRole('button', { name: 'أرز', exact: true }).click()
-  if (test.info().project.name === 'iphone') await page.getByLabel('سعر أرز').fill('12.5')
+  if (phone) await page.getByLabel('سعر أرز').fill('12.5')
   else for (const k of ['1', '2', 'فاصلة عشرية', '5']) await page.getByRole('button', { name: k, exact: true }).click()
   await page.getByRole('button', { name: 'سكر', exact: true }).click()
   await page.getByLabel('سعر سكر').fill('٧٫٥')
@@ -149,6 +149,74 @@ test('backup, damaged file, restore', async ({ page }) => {
   expect(JSON.stringify(out)).not.toContain('عميل قديم')
 })
 
+test('choosing products: independent total, search, categories, repeats, removal', async ({ page }) => {
+  await start(page)
+  await addCustomer(page, 'صهيب')
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  const amount = page.getByLabel('مبلغ الدين بالدينار')
+  const tile = (n: string) => page.getByRole('button', { name: n, exact: true })
+  const chosen = page.getByRole('region', { name: 'المنتجات المختارة' })
+  await amount.fill('10')
+  await expect(tile('أرز')).toBeVisible()
+  await tile('أرز').click(); await tile('سكر').click()
+  await expect(amount).toHaveValue('10')
+  await expect(chosen.getByRole('listitem')).toHaveCount(2)
+  // A second tap removes; it never adds the product twice by accident
+  await tile('سكر').click()
+  await expect(chosen.getByRole('listitem')).toHaveCount(1)
+  await tile('سكر').click()
+  await page.getByRole('button', { name: 'إضافة أرز مرة أخرى' }).click()
+  await expect(chosen.getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: 'إزالة أرز' }).last().click()
+  await page.getByRole('group', { name: 'الأقسام' }).getByRole('button', { name: 'مشروبات' }).click()
+  await expect(tile('أرز')).toHaveCount(0)
+  await tile('عصير').click()
+  await page.getByLabel('ابحث عن منتج أو أضف جديدًا').fill('شوكو')
+  await tile('شوكولاتة').click()
+  await page.getByLabel('ابحث عن منتج أو أضف جديدًا').fill('كنافة')
+  await page.getByRole('button', { name: 'إضافة', exact: true }).click()
+  await expect(chosen).toContainText('كنافة')
+  await expect(amount).toHaveValue('10')
+  await page.locator('button[type=submit]:visible').click()
+  await expect(page.getByTestId('balance')).toContainText('10.000')
+  await expect(page.getByRole('list', { name: 'سجل العمليات' })).toContainText('أرز، سكر، عصير، شوكولاتة، كنافة')
+})
+
+test('products: drag to reorder, hide, and both survive a reload', async ({ page }) => {
+  await start(page)
+  await addCustomer(page, 'صهيب')
+  await go(page, '/products')
+  await page.getByRole('group', { name: 'الأقسام' }).getByRole('button', { name: 'ألبان ومبردات' }).click()
+  const list = page.getByRole('list', { name: 'ألبان ومبردات' })
+  const order = () => list.getByRole('button', { name: /^نقل/ }).evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')!.slice(4)))
+  expect(await order()).toEqual(['حليب', 'لبن', 'لبنة', 'جبنة', 'زبدة', 'بيض'])
+  await page.getByRole('button', { name: 'نقل بيض' }).evaluate((b) => b.scrollIntoView({ block: 'end' }))
+  const from = (await page.getByRole('button', { name: 'نقل بيض' }).boundingBox())!
+  const to = (await page.getByRole('button', { name: 'نقل حليب' }).boundingBox())!
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 10, from.y - 10, { steps: 4 })
+  await page.mouse.move(to.x + 20, to.y + 14, { steps: 12 })
+  await page.mouse.up()
+  const want = ['بيض', 'حليب', 'لبن', 'لبنة', 'جبنة', 'زبدة']
+  await expect.poll(order).toEqual(want)
+  await page.waitForTimeout(400)
+  await page.getByLabel('إظهار زبدة').click()
+  await expect(page.getByLabel('إظهار زبدة')).not.toBeChecked()
+  await page.reload()
+  await page.getByLabel('كلمة السر').fill(PASSWORD)
+  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
+  await go(page, '/products')
+  await page.getByRole('group', { name: 'الأقسام' }).getByRole('button', { name: 'ألبان ومبردات' }).click()
+  await expect.poll(order).toEqual(want)
+  // The debt screen follows the same order, without the hidden product
+  await go(page, '/customers')
+  await page.getByRole('button', { name: /صهيب/ }).click()
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  const tiles = page.getByRole('group', { name: 'ألبان ومبردات', exact: true }).getByRole('button')
+  await expect.poll(() => tiles.evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))).toEqual(['بيض', 'حليب', 'لبن', 'لبنة', 'جبنة'])
+})
+
 test('statement PDF, WhatsApp fallback and offline use', async ({ page, context, browserName }) => {
   const { errors } = await start(page)
   await restore(page, sampleBackup(3, 40))
@@ -212,7 +280,7 @@ test('no screen scrolls sideways and touch targets are large enough', async ({ p
     await go(page, hash)
     await page.waitForTimeout(name === 'reports' ? 1200 : 350)
     if (name === 'debt') {
-      await page.getByRole('button', { name: 'من المنتجات' }).click()
+      await page.getByRole('button', { name: 'حسب الأسعار' }).click()
       for (const [p, v] of [['أرز', '2.5'], ['حليب', '1.25'], ['شاي', '']]) { await page.getByRole('button', { name: p, exact: true }).click(); if (v) await page.getByLabel(`سعر ${p}`).fill(v) }
     }
     await page.screenshot({ path: `test-results/shots/${test.info().project.name}-${name}.png` })

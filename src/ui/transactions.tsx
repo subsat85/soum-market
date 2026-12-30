@@ -41,10 +41,10 @@ export function PaymentModal({ customer, tx, onClose, onDone }: { customer: Cust
         <div className="space-y-4">
           <div>
             <p className="mb-1.5 font-medium">مبلغ الدفعة <span className="font-normal text-soft">بالدينار</span></p>
-            <AmountInput label="مبلغ الدفعة" autoFocus value={amount} onChange={change} className="input !min-h-17 text-center !text-3xl font-bold text-paid" />
+            <AmountInput label="مبلغ الدفعة" autoFocus value={amount} onChange={change} className="input !min-h-17 text-center !text-4xl font-light text-paid" />
           </div>
           <button type="button" className="btn btn-plain w-full" onClick={() => change(filsToInput(due))}>كامل المستحق <Money fils={due} /></button>
-          <div className="flex items-baseline justify-between rounded-xl bg-desk px-4 py-3"><span>المتبقي بعد الدفعة</span><Money fils={over ? 0 : due - (fils ?? 0)} unit className="text-xl font-bold" /></div>
+          <div className="flex items-baseline justify-between well px-5 py-3.5"><span>المتبقي بعد الدفعة</span><Money fils={over ? 0 : due - (fils ?? 0)} unit className="text-xl font-bold" /></div>
           {over && <Notice tone="error">الدفعة أكبر من المستحق (<Money fils={due} /> د.أ).</Notice>}
           {error && <Notice tone="error">{error}</Notice>}
         </div>
@@ -60,7 +60,7 @@ export function ItemList({ items }: { items: TxItem[] }) {
 }
 
 const FIELD: Record<string, string> = {
-  name: 'الاسم', phone: 'رقم الهاتف', amountFils: 'المبلغ', entryMode: 'طريقة الإدخال', items: 'المنتجات', notes: 'الملاحظة', type: 'النوع', balanceFils: 'الرصيد',
+  name: 'الاسم', category: 'القسم', active: 'الظهور', phone: 'رقم الهاتف', amountFils: 'المبلغ', entryMode: 'طريقة الإدخال', items: 'المنتجات', notes: 'الملاحظة', type: 'النوع', balanceFils: 'الرصيد',
   storeName: 'اسم المحل', alertEnabled: 'تنبيه الحد', alertThresholdFils: 'حد التنبيه', autoLockMinutes: 'القفل التلقائي (دقائق)',
   customers: 'العملاء', products: 'المنتجات', debts: 'الديون', payments: 'الدفعات',
 }
@@ -69,12 +69,13 @@ function show(key: string, v: unknown): string {
   if (key.endsWith('Fils')) return `${formatFils(v as number)} د.أ`
   if (key === 'entryMode') return v === 'products' ? 'من المنتجات' : 'مبلغ مباشر'
   if (key === 'type') return typeName({ type: String(v) })
+  if (key === 'active') return v ? 'ظاهر' : 'مخفي'
   if (typeof v === 'boolean') return v ? 'مفعّل' : 'متوقف'
   if (Array.isArray(v)) return v.length ? (v as TxItem[]).map((i) => (i.priceFils === null ? i.name : `${i.name} (${formatFils(i.priceFils)})`)).join('، ') : 'فارغ'
   return String(v)
 }
 const ACTION: Record<string, string> = { update: 'تعديل', delete: 'حذف', restore: 'استرجاع', archive: 'أرشفة', import: 'استعادة نسخة' }
-const ENTITY: Record<string, string> = { customer: 'عميل', transaction: 'عملية', product: 'منتج', settings: 'الإعدادات', backup: 'البيانات' }
+const ENTITY: Record<string, string> = { customer: 'عميل', transaction: 'عملية', product: 'منتج', category: 'قسم', settings: 'الإعدادات', backup: 'البيانات' }
 
 export function AuditRow({ a, withLabel }: { a: AuditEntry; withLabel?: boolean }) {
   const keys = Object.keys(FIELD).filter((k) => JSON.stringify(a.before?.[k]) !== JSON.stringify(a.after?.[k]) && (k in (a.before ?? {}) || k in (a.after ?? {})))
@@ -130,7 +131,7 @@ export function TransactionModal({ txId, onClose }: { txId: string; onClose: () 
       <div className="space-y-5">
         {tx.deletedAt !== null && <Notice tone="warn">هذه العملية محذوفة ولا تدخل في الرصيد.</Notice>}
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Money fils={tx.amountFils} unit className={cx('text-4xl font-bold', tx.type === 'debt' ? 'text-debt' : 'text-paid')} />
+          <Money fils={tx.amountFils} unit className={cx('text-5xl font-light', tx.type === 'debt' ? 'text-debt' : 'text-paid')} />
           <span className="text-soft">{formatDateTime(tx.occurredAt)}</span>
         </div>
         {tx.items.length > 0 && (
