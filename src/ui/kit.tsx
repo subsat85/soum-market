@@ -1,0 +1,177 @@
+import { AlertTriangle, CheckCircle2, Delete, X } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { errorMessage } from '../domain/errors'
+import { cleanAmountText, splitFils } from '../domain/money'
+
+export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
+
+export function Money({ fils, className, unit = false }: { fils: number; className?: string; unit?: boolean }) {
+  const p = splitFils(fils)
+  return (
+    <span className={className}>
+      <span className="money">{p.sign}{p.int}<span style={{ fontSize: '.78em' }}>.{p.dec}</span></span>
+      {unit && <span style={{ fontSize: '.6em' }} className="ms-1.5 font-medium">د.أ</span>}
+    </span>
+  )
+}
+
+/** Runs one operation at a time: extra taps while it is working are ignored. */
+export function useSubmit() {
+  const lock = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = useCallback(async (fn: () => Promise<void>) => {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError(null)
+    try { await fn() } catch (e) { setError(errorMessage(e)) } finally { lock.current = false; setBusy(false) }
+  }, [])
+  return { busy, error, setError, run }
+}
+
+export function Notice({ tone = 'info', children, className }: { tone?: 'info' | 'warn' | 'error' | 'ok'; children: ReactNode; className?: string }) {
+  const t = { info: 'bg-pen-wash text-ink', warn: 'bg-warn-wash text-warn', error: 'bg-debt-wash text-debt', ok: 'bg-paid-wash text-paid' }[tone]
+  return (
+    <div role={tone === 'error' ? 'alert' : undefined} className={cx('flex items-start gap-2.5 rounded-xl px-4 py-3 text-[.975rem] leading-relaxed', t, className)}>
+      {(tone === 'warn' || tone === 'error') && <AlertTriangle size={20} className="mt-1 shrink-0" aria-hidden />}
+      {tone === 'ok' && <CheckCircle2 size={20} className="mt-1 shrink-0" aria-hidden />}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block font-medium">{label}{hint && <span className="ms-2 text-[.925rem] font-normal text-soft">{hint}</span>}</label>
+      {children(id)}
+    </div>
+  )
+}
+
+export function Modal({ title, onClose, children, footer, width, busy }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: string; busy?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const d = ref.current!
+    if (!d.open) d.showModal()
+    const first = d.querySelector<HTMLElement>('[data-autofocus]') ?? d.querySelector<HTMLElement>('h2')
+    first?.focus()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog ref={ref} className="modal" aria-labelledby={titleId} style={{ '--modal-w': width } as React.CSSProperties}
+      onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }}>
+      <header className="flex items-center justify-between gap-3 border-b border-ruled py-2.5 ps-5 pe-2.5">
+        <h2 id={titleId} tabIndex={-1} className="text-xl font-bold outline-none">{title}</h2>
+        <button type="button" onClick={onClose} disabled={busy} aria-label="إغلاق" className="grid size-12 place-items-center rounded-xl text-soft active:bg-desk"><X size={24} /></button>
+      </header>
+      <div className="scroll min-h-0 flex-1 p-5">{children}</div>
+      {footer && <footer className="flex flex-wrap gap-3 border-t border-ruled px-5 py-3.5">{footer}</footer>}
+    </dialog>
+  )
+}
+
+export function Confirm({ title, children, action, tone = 'debt', onConfirm, onClose, disabled }: {
+  title: string; children: ReactNode; action: string; tone?: 'debt' | 'pen'; onConfirm: () => Promise<void>; onClose: () => void; disabled?: boolean
+}) {
+  const { busy, error, run } = useSubmit()
+  return (
+    <Modal title={title} onClose={onClose} busy={busy} width="30rem" footer={<>
+      <button type="button" className={cx('btn flex-1', tone === 'debt' ? 'btn-debt' : 'btn-pen')} disabled={busy || disabled} onClick={() => run(onConfirm)}>{action}</button>
+      <button type="button" className="btn btn-plain flex-1" disabled={busy} onClick={onClose}>إلغاء</button>
+    </>}>
+      <div className="space-y-4">{children}{error && <Notice tone="error">{error}</Notice>}</div>
+    </Modal>
+  )
+}
+
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 rounded-xl bg-desk p-1">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+          className={cx('min-h-11 flex-1 rounded-lg px-3 font-medium whitespace-nowrap transition-colors', value === o.value ? 'bg-sheet font-semibold text-pen shadow-sm' : 'text-soft')}>{o.label}</button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Amount field for touch: `inputMode="none"` keeps the large system keyboard away
+ * because the on-screen keypad does the typing. A physical keyboard still works.
+ */
+export function AmountInput({ value, onChange, id, className, onFocus, autoFocus, label, system }: {
+  value: string; onChange: (v: string) => void; id?: string; className?: string; onFocus?: () => void; autoFocus?: boolean; label: string; system?: boolean
+}) {
+  return (
+    <input id={id} type="text" inputMode={system ? 'decimal' : 'none'} dir="ltr" autoComplete="off" autoFocus={autoFocus} enterKeyHint="done" data-autofocus={autoFocus || undefined} placeholder="0.000" aria-label={label}
+      value={value} onFocus={onFocus} onChange={(e) => onChange(cleanAmountText(e.target.value))} className={cx('money', className)} />
+  )
+}
+
+export function Keypad({ value, onChange, compact }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
+  const press = (k: string) => onChange(k === 'del' ? value.slice(0, -1) : cleanAmountText(value + k))
+  return (
+    <div className="keypad grid grid-cols-3 gap-2" dir="ltr">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
+        <button key={k} type="button" tabIndex={-1} aria-label={k === 'del' ? 'مسح آخر رقم' : k === '.' ? 'فاصلة عشرية' : k}
+          onPointerDown={(e) => e.preventDefault()} onClick={() => press(k)}
+          className={cx('grid place-items-center rounded-xl bg-desk text-2xl font-semibold active:bg-ruled', compact ? 'h-12' : 'h-13')}>
+          {k === 'del' ? <Delete size={24} /> : k}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Page({ title, actions, children, wide }: { title: string; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="scroll h-full">
+      <div className={cx('mx-auto px-4 pt-5 pb-10 md:px-6 md:pt-6', wide ? 'max-w-7xl' : 'max-w-4xl')}>
+        <header className="mb-5 flex min-h-12 flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold md:text-[1.75rem]">{title}</h1>
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </header>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Section({ title, aside, children, className }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx('sheet overflow-hidden', className)}>
+      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-ruled ps-5 pe-3"><h2 className="text-lg font-bold">{title}</h2>{aside}</header>
+      {children}
+    </section>
+  )
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="px-6 py-10 text-center"><p className="text-lg font-semibold">{title}</p>{children && <div className="mx-auto mt-1.5 max-w-md text-soft">{children}</div>}</div>
+}
+
+type ToastFn = (message: string) => void
+const ToastContext = createContext<ToastFn>(() => {})
+export const useToast = () => useContext(ToastContext)
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [msg, setMsg] = useState<{ text: string; n: number } | null>(null)
+  const show = useCallback<ToastFn>((text) => setMsg({ text, n: Date.now() }), [])
+  useEffect(() => {
+    if (!msg) return
+    const t = setTimeout(() => setMsg(null), 3500)
+    return () => clearTimeout(t)
+  }, [msg])
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-50 md:bottom-6 flex justify-center px-4">
+        {msg && <div key={msg.n} className="flex items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 font-medium text-white shadow-lg" style={{ animation: 'pop .16s ease-out' }}><CheckCircle2 size={20} aria-hidden />{msg.text}</div>}
+      </div>
+    </ToastContext.Provider>
+  )
+}

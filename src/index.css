@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+
+@font-face { font-family: 'Plex Arabic'; font-weight: 400; font-display: swap; src: url('./assets/fonts/IBMPlexSansArabic-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 500; font-display: swap; src: url('./assets/fonts/IBMPlexSansArabic-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 600; font-display: swap; src: url('./assets/fonts/IBMPlexSansArabic-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 700; font-display: swap; src: url('./assets/fonts/IBMPlexSansArabic-Bold.woff2') format('woff2'); }
+
+@theme {
+  --font-sans: 'Plex Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, sans-serif;
+  /* iPad mini portrait is 744 wide; iPad landscape starts at 1024; 10.9" landscape is 1180 */
+  --breakpoint-md: 740px;
+  --breakpoint-lg: 1000px;
+  --breakpoint-xl: 1170px;
+
+  --color-desk: #eaeff4;
+  --color-sheet: #ffffff;
+  --color-ruled: #d3dde8;
+  --color-ink: #17263f;
+  --color-soft: #56657a;
+  --color-pen: #1d4f91;
+  --color-pen-dark: #163e73;
+  --color-pen-wash: #e6eef8;
+  --color-debt: #b42b33;
+  --color-debt-wash: #fbebec;
+  --color-paid: #0f6b4a;
+  --color-paid-wash: #e4f3ec;
+  --color-warn: #7a4f00;
+  --color-warn-wash: #fff3d6;
+  --color-binding: #16325c;
+}
+
+:root { --vvh: 100dvh; --vvo: 0px; }
+
+html { -webkit-text-size-adjust: 100%; background: var(--color-desk); }
+html, body, #root { height: 100%; }
+body {
+  @apply font-sans text-ink;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, summary, label, [role='button'] { touch-action: manipulation; }
+button { cursor: pointer; }
+button, .nav-item, .keypad { -webkit-user-select: none; user-select: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-pen) 55%, transparent); outline-offset: 2px; }
+.money { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+@layer components {
+  .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors duration-150 disabled:opacity-45; }
+  .btn-pen { @apply bg-pen text-white active:bg-pen-dark; }
+  .btn-paid { @apply bg-paid text-white active:brightness-90; }
+  .btn-debt { @apply bg-debt text-white active:brightness-90; }
+  .btn-plain { @apply border border-ruled bg-sheet text-ink active:bg-desk; }
+  .btn-quiet { @apply text-pen active:bg-pen-wash; }
+  .input { @apply block min-h-12 w-full rounded-xl border border-ruled bg-sheet px-4 py-2.5 text-ink; font-size: 1.0625rem; }
+  .input::placeholder { color: #74839a; }
+  .input:focus { outline: none; border-color: var(--color-pen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-pen) 22%, transparent); }
+  .sheet { @apply rounded-2xl bg-sheet; border: 1px solid var(--color-ruled); }
+  .row-tap { @apply flex w-full items-center gap-3 text-right transition-colors duration-100 active:bg-pen-wash; }
+}
+
+/* The ledger: ruled lines, and the red margin line of a paper debt notebook. */
+.ledger { position: relative; }
+.ledger::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 7.25rem; width: 2px; background: color-mix(in srgb, var(--color-debt) 38%, transparent); pointer-events: none; }
+.ledger > li + li { border-top: 1px solid var(--color-ruled); }
+
+dialog { color: inherit; }
+dialog.modal {
+  position: fixed; top: var(--vvo); bottom: calc(100% - var(--vvh) - var(--vvo)); left: 0; right: 0; margin: auto;
+  width: min(100% - 24px, var(--modal-w, 34rem)); height: fit-content; max-height: calc(var(--vvh) - 24px);
+  padding: 0; border: 0; border-radius: 20px; background: var(--color-sheet); overflow: hidden;
+  box-shadow: 0 24px 60px rgb(23 38 63 / .28);
+}
+dialog.modal[open] { display: flex; flex-direction: column; animation: pop .16s ease-out; }
+dialog.modal::backdrop { background: rgb(23 38 63 / .45); }
+dialog.lock { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--color-binding); }
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+input[type='date'] { -webkit-appearance: none; appearance: none; text-align: right; }
+input[type='search']::-webkit-search-cancel-button { display: none; }

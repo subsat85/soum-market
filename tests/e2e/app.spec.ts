@@ -1,0 +1,226 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { addCustomer, go, PASSWORD, restore, sampleBackup, start } from './helpers'
+
+test('daily work: debts, payments, edits, deletes, balances, persistence', async ({ page }) => {
+  const { errors } = await start(page)
+  await addCustomer(page, 'صهيب', '0791234567')
+  const balance = page.getByTestId('balance')
+
+  // Typed total of 10 JOD, with product names and no prices
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('button', { name: '0', exact: true }).click()
+  for (const p of ['أرز', 'سكر', 'شيبس', 'عصير']) {
+    await page.getByLabel('ابحث عن منتج أو أضف جديدًا').fill(p)
+    await page.getByRole('button', { name: 'إضافة', exact: true }).click()
+    await expect(page.getByRole('button', { name: p, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  // Rapid repeated taps save once
+  await page.locator('button[type=submit]:visible').evaluate((b: HTMLButtonElement) => { b.click(); b.click(); b.click() })
+  await expect(balance).toContainText('10.000')
+  const ledger = page.getByRole('list', { name: 'سجل العمليات' })
+  await expect(ledger.getByRole('listitem')).toHaveCount(1)
+  await expect(ledger).toContainText('أرز، سكر، شيبس، عصير')
+
+  // Product total through the keypad: 12.5 + 7.5 = 20
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  await page.getByRole('button', { name: 'من المنتجات' }).click()
+  await page.getByRole('button', { name: 'أرز', exact: true }).click()
+  if (test.info().project.name === 'iphone') await page.getByLabel('سعر أرز').fill('12.5')
+  else for (const k of ['1', '2', 'فاصلة عشرية', '5']) await page.getByRole('button', { name: k, exact: true }).click()
+  await page.getByRole('button', { name: 'سكر', exact: true }).click()
+  await page.getByLabel('سعر سكر').fill('٧٫٥')
+  await page.locator('button[type=submit]:visible').click()
+  await expect(balance).toContainText('30.000')
+  await expect(ledger.getByRole('listitem')).toHaveCount(2)
+
+  // Overpayment is blocked, a partial payment is accepted
+  await page.getByRole('button', { name: 'تسجيل دفعة' }).click()
+  const amount = page.getByLabel('مبلغ الدفعة', { exact: true })
+  await amount.fill('30.001')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'تسجيل الدفعة' })).toBeDisabled()
+  await amount.fill('10')
+  await page.getByRole('dialog').getByRole('button', { name: 'تسجيل الدفعة' }).click()
+  await expect(balance).toContainText('20.000')
+
+  // Edit the oldest debt from 10 to 11.250 and see the audit history
+  await ledger.getByRole('button').last().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'تعديل' }).click()
+  await page.getByLabel('مبلغ الدين بالدينار').fill('11.25')
+  await page.locator('button[type=submit]:visible').click()
+  await expect(balance).toContainText('21.250')
+  await ledger.getByRole('button').last().click()
+  await expect(page.getByRole('dialog')).toContainText('التعديلات السابقة')
+  await expect(page.getByRole('dialog')).toContainText('11.250')
+  await page.keyboard.press('Escape')
+
+  // Delete the payment, show it, restore it
+  await ledger.getByRole('button').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'حذف' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'حذف الدفعة' }).click()
+  await expect(balance).toContainText('31.250')
+  await page.getByRole('button', { name: /إظهار المحذوف/ }).click()
+  await ledger.getByRole('button').first().click()
+  await page.getByRole('button', { name: 'استرجاع العملية' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'تعديل' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(balance).toContainText('21.250')
+
+  // Full payment keeps every record
+  await page.getByRole('button', { name: 'تسجيل دفعة' }).click()
+  await page.getByRole('button', { name: /كامل المستحق/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'تسجيل الدفعة' }).click()
+  await expect(balance).toContainText('0.000')
+  await expect(ledger.getByRole('listitem')).toHaveCount(4)
+
+  // Daily summary
+  await go(page, '/daily')
+  await expect(page.locator('main')).toContainText('31.250')
+  await expect(page.getByTestId('debt-count')).toHaveText('عمليتان')
+
+  // Everything is still there after a reload, behind the password
+  await page.reload()
+  await page.getByLabel('كلمة السر').fill('wrong-pass')
+  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
+  await expect(page.getByRole('alert')).toContainText('غير صحيحة')
+  await page.getByLabel('كلمة السر').fill(PASSWORD)
+  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
+  await go(page, '/customers')
+  await page.getByRole('button', { name: /صهيب/ }).click()
+  await expect(ledger.getByRole('listitem')).toHaveCount(4)
+  expect(errors).toEqual([])
+})
+
+test('customers: duplicates, search, archive', async ({ page }) => {
+  await start(page)
+  await addCustomer(page, 'أحمد علي', '0791234567')
+  await go(page, '/customers')
+  await page.getByRole('button', { name: 'عميل جديد' }).click()
+  await page.getByLabel('اسم العميل').fill('احمد على')
+  await page.getByRole('button', { name: 'إضافة العميل' }).click()
+  await expect(page.getByRole('dialog')).toContainText('يوجد عميل بنفس الاسم أو الرقم')
+  await page.getByRole('button', { name: 'استخدام هذا العميل' }).click()
+  await expect(page.getByRole('heading', { name: 'أحمد علي', level: 1 })).toBeVisible()
+
+  await go(page, '/')
+  const search = page.getByRole('searchbox')
+  for (const q of ['احم', 'علي', '٤٥٦', '9627912']) {
+    await search.fill(q)
+    await expect(page.getByRole('list', { name: 'نتائج البحث' }).getByRole('listitem')).toHaveCount(1)
+  }
+  const wide = await page.evaluate(() => Array.from(document.querySelectorAll('.scroll')).some((e) => e.scrollWidth > e.clientWidth + 1))
+  expect(wide).toBe(false)
+  await page.getByRole('list', { name: 'نتائج البحث' }).getByRole('button', { name: /أحمد علي/ }).click()
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  await page.getByLabel('مبلغ الدين بالدينار').fill('60')
+  await page.locator('button[type=submit]:visible').click()
+  await expect(page.getByText('الرصيد أعلى من حد التنبيه')).toBeVisible()
+  await page.getByRole('button', { name: 'حذف' }).click()
+  await page.getByRole('button', { name: 'أرشفة العميل' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/customers$/)
+  await page.getByLabel('تصفية').selectOption('archived')
+  await page.getByRole('button', { name: /أحمد علي/ }).click()
+  await expect(page.getByTestId('balance')).toContainText('60.000')
+  await page.getByRole('button', { name: 'إعادة إلى القائمة' }).click()
+  await expect(page.getByRole('button', { name: 'تسجيل دين' })).toBeEnabled()
+})
+
+test('backup, damaged file, restore', async ({ page }) => {
+  await start(page)
+  await addCustomer(page, 'عميل قديم')
+  const file = sampleBackup()
+  await restore(page, Buffer.from(file.toString().replace('"amountFils":', '"amountFils":1')))
+  await expect(page.getByRole('alert')).toContainText('لم يتغيّر أي سجل')
+  await restore(page, file)
+  const replace = page.getByRole('button', { name: 'استبدال البيانات' })
+  await expect(replace).toBeDisabled()
+  await page.getByLabel('أفهم أن بياناتي الحالية ستُستبدل').check()
+  await replace.click()
+  await expect(page.locator('main')).toContainText('استُعيدت نسخة')
+  await page.getByRole('button', { name: 'فحص الأرصدة' }).click()
+  await expect(page.locator('main')).toContainText('كل الأرصدة مطابقة')
+
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تصدير نسخة احتياطية' }).click()])
+  const out = JSON.parse(readFileSync(await dl.path(), 'utf8'))
+  expect(out.data.customers).toHaveLength(24)
+  expect(out.data.transactions).toHaveLength(24 * 14)
+  expect(JSON.stringify(out)).not.toContain('عميل قديم')
+})
+
+test('statement PDF, WhatsApp fallback and offline use', async ({ page, context, browserName }) => {
+  const { errors } = await start(page)
+  await restore(page, sampleBackup(3, 40))
+  await page.getByRole('button', { name: 'استعادة النسخة' }).click()
+  await expect(page.locator('main')).toContainText('استُعيدت نسخة')
+  if (browserName === 'chromium') {
+    // From here on there is no internet at all
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByLabel('كلمة السر').fill(PASSWORD)
+    await page.getByRole('button', { name: 'فتح الدفتر' }).click()
+  }
+  await go(page, '/reports?customer=c0')
+  await page.getByRole('button', { name: 'آخر 3 أشهر' }).click()
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تنزيل PDF' }).click()])
+  expect(dl.suggestedFilename()).toMatch(/^كشف حساب صهيب محمد \d{4}-\d\d-\d\d\.pdf$/)
+  expect(readFileSync(await dl.path()).subarray(0, 5).toString()).toBe('%PDF-')
+  await dl.saveAs(`test-results/${test.info().project.name}.pdf`)
+  await page.getByRole('button', { name: 'WhatsApp غير ظاهر؟' }).click()
+  expect(await page.getByRole('dialog').getByRole('link').getAttribute('href')).toMatch(/^https:\/\/wa\.me\/96279\d{7}\?text=/)
+  expect(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([])
+})
+
+test('recovery code opens a locked book', async ({ page }) => {
+  const { code } = await start(page)
+  await go(page, '/settings')
+  await page.getByRole('button', { name: 'قفل الآن' }).click()
+  await page.getByRole('button', { name: 'نسيت كلمة السر' }).click()
+  await page.getByLabel('رمز الاسترداد').fill(code)
+  await page.getByLabel(/^كلمة سر جديدة/).fill('brand-new-1')
+  await page.getByRole('button', { name: 'تعيين كلمة السر' }).click()
+  await page.getByLabel('كتبت الرمز وحفظته').check()
+  await page.getByRole('button', { name: 'متابعة' }).click()
+  await expect(page.locator('main')).toBeVisible()
+})
+
+test('locks after inactivity and keeps the unfinished entry', async ({ page }) => {
+  await start(page)
+  await addCustomer(page, 'صهيب')
+  await page.getByRole('button', { name: 'تسجيل دين' }).click()
+  await page.getByLabel('مبلغ الدين بالدينار').fill('7.5')
+  // Pretend six minutes pass (the default limit is five)
+  await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 6 * 60_000 })
+  await expect(page.getByRole('button', { name: 'فتح الدفتر' })).toBeVisible({ timeout: 9000 })
+  await expect(page.locator('main')).toBeHidden()
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'فتح الدفتر' })).toBeVisible()
+  await page.getByLabel('كلمة السر').fill(PASSWORD)
+  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
+  await expect(page.getByLabel('مبلغ الدين بالدينار')).toHaveValue('7.5')
+})
+
+test('no screen scrolls sideways and touch targets are large enough', async ({ page }) => {
+  await start(page)
+  await restore(page, sampleBackup())
+  await page.getByRole('button', { name: 'استعادة النسخة' }).click()
+  await expect(page.locator('main')).toContainText('استُعيدت نسخة')
+  const shots: [string, string][] = [['home', '/'], ['customers', '/customers'], ['account', '/customers/c0'], ['debt-pick', '/debt/new'], ['debt', '/debt/new?customer=c0'], ['daily', '/daily'], ['reports', '/reports?customer=c0'], ['products', '/products'], ['audit', '/audit'], ['backup', '/backup'], ['settings', '/settings'], ['more', '/more']]
+  for (const [name, hash] of shots) {
+    await go(page, hash)
+    await page.waitForTimeout(name === 'reports' ? 1200 : 350)
+    if (name === 'debt') {
+      await page.getByRole('button', { name: 'من المنتجات' }).click()
+      for (const [p, v] of [['أرز', '2.5'], ['حليب', '1.25'], ['شاي', '']]) { await page.getByRole('button', { name: p, exact: true }).click(); if (v) await page.getByLabel(`سعر ${p}`).fill(v) }
+    }
+    await page.screenshot({ path: `test-results/shots/${test.info().project.name}-${name}.png` })
+    const report = await page.evaluate(() => {
+      const wide = [document.documentElement, ...document.querySelectorAll<HTMLElement>('main, .scroll')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => e.className)
+      const small = Array.from(document.querySelectorAll<HTMLElement>('button, a, select, input:not([type=checkbox]):not([type=file])')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 40 || r.width < 40) && !e.closest('th, p') }).map((e) => `${e.tagName} ${e.textContent || e.getAttribute('aria-label')} ${Math.round(e.getBoundingClientRect().height)}`)
+      return { wide, small }
+    })
+    expect(report, name).toEqual({ wide: [], small: [] })
+  }
+})
