@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { freshDb, id } from './setup'
-import { changePassword, getAuth, resetWithRecovery, setupPassword, verifyPassword } from '../../src/data/auth'
 import { createBackup, parseBackup, readAll, restoreBackup } from '../../src/data/backup'
 import { createCustomer, removeCustomer, unarchiveCustomer, updateCustomer } from '../../src/data/customers'
 import { db } from '../../src/data/db'
@@ -181,12 +180,6 @@ describe('backup', () => {
     expect(after.audit.length).toBe(before.audit.length + 1)
     expect(await bal(c)).toBe(25_000)
   })
-  it('never contains the password', async () => {
-    await setupPassword('secret1', 1000)
-    const { json } = await createBackup()
-    const a = (await getAuth())!
-    expect(json.includes(a.hash) || json.includes(a.salt)).toBe(false)
-  })
   it('refuses damaged, foreign, newer and inconsistent files, and changes nothing', async () => {
     await seed()
     const { json } = await createBackup()
@@ -207,32 +200,5 @@ describe('backup', () => {
     ]
     for (const [i, b] of bad.entries()) await expect(parseBackup(b), `case ${i}`).rejects.toThrow()
     expect(JSON.stringify(await readAll())).toBe(before)
-  })
-})
-
-describe('password', () => {
-  it('stores only salted hashes; verifies, changes and recovers', async () => {
-    const code = await setupPassword('كلمة سر 1', 1000)
-    const a = (await getAuth())!
-    expect(JSON.stringify(a)).not.toContain('كلمة سر 1')
-    expect(JSON.stringify(a)).not.toContain(code)
-    expect(await verifyPassword('كلمة سر 1')).toBe(true)
-    expect(await verifyPassword('كلمة سر 2')).toBe(false)
-    await expect(setupPassword('another1', 1000)).rejects.toThrow()
-    await expect(changePassword('wrong-one', 'newpass1')).rejects.toThrow()
-    await changePassword('كلمة سر 1', 'newpass1')
-    expect((await getAuth())!.salt).not.toBe(a.salt)
-    await expect(resetWithRecovery(code, 'another1')).rejects.toThrow()
-    const c2 = await changePassword('newpass1', 'newpass2')
-    await resetWithRecovery(c2.toLowerCase().replaceAll('-', ' '), 'final-pass')
-    expect(await verifyPassword('final-pass')).toBe(true)
-  })
-  it('uses a strong work factor and unique salts', async () => {
-    await setupPassword('same-pass')
-    const a = (await getAuth())!
-    await freshDb(); await setupPassword('same-pass')
-    const b = (await getAuth())!
-    expect(a.iterations).toBe(600_000)
-    expect(a.salt).not.toBe(b.salt); expect(a.hash).not.toBe(b.hash)
   })
 })

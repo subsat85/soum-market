@@ -54,7 +54,7 @@ export default function Backup() {
               {canShareFile(ready) && <button type="button" className="btn btn-plain mt-3" onClick={() => shareFile(ready, 'نسخة احتياطية')}>حفظ في مكان آخر</button>}
             </Notice>}
             {ex.error && <Notice tone="error">{ex.error}</Notice>}
-            <p className="text-[.95rem] text-soft">الملف غير مشفّر ويحتوي على أسماء العملاء وأرقامهم، فاحفظه في مكان خاص. كلمة السر لا تُحفظ فيه.</p>
+            <p className="text-[.95rem] text-soft">الملف غير مشفّر ويحتوي على أسماء العملاء وأرقامهم، فاحفظه في مكان خاص.</p>
           </div>
         </Section>
         <Section title="استعادة نسخة">
@@ -91,7 +91,7 @@ function RestoreDialog({ file, current, onClose, onDone }: { file: ParsedBackup;
   const hasData = current.customers > 0 || ![0, DEFAULT_COUNT].includes(current.products)
   return (
     <Modal title={hasData ? 'استبدال البيانات الحالية؟' : 'استعادة هذه النسخة؟'} onClose={onClose} busy={busy} width="36rem" footer={<>
-      <button type="button" className={cx('btn flex-1', hasData ? 'btn-debt' : 'btn-pen')} disabled={busy || (hasData && !sure)} onClick={() => run(async () => { await restoreBackup(file); toast('اكتملت الاستعادة'); onDone(`استُعيدت نسخة ${formatDateTime(file.exportedAt)}: ${file.summary.customers} عميل، ${file.summary.debts} دين، ${file.summary.payments} دفعة.`) })}>{hasData ? 'استبدال البيانات' : 'استعادة النسخة'}</button>
+      <button type="button" className={cx('btn flex-1', hasData ? 'btn-danger' : 'btn-pen')} disabled={busy || (hasData && !sure)} onClick={() => run(async () => { await restoreBackup(file); toast('اكتملت الاستعادة'); onDone(`استُعيدت نسخة ${formatDateTime(file.exportedAt)}: ${file.summary.customers} عميل، ${file.summary.debts} دين، ${file.summary.payments} دفعة.`) })}>{hasData ? 'استبدال البيانات' : 'استعادة النسخة'}</button>
       <button type="button" className="btn btn-plain" disabled={busy} onClick={onClose}>إلغاء</button>
     </>}>
       <div className="space-y-4">

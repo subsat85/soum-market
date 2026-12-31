@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Delete, X, type LucideIcon } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import logoUrl from '../assets/brand/soum-market-logo.svg'
 import { errorMessage } from '../domain/errors'
 import { cleanAmountText, splitFils } from '../domain/money'
 
@@ -31,10 +32,10 @@ export function useSubmit() {
 }
 
 export function Notice({ tone = 'info', children, className }: { tone?: 'info' | 'warn' | 'error' | 'ok'; children: ReactNode; className?: string }) {
-  const t = { info: 'text-ink', warn: 'text-warn', error: 'text-debt', ok: 'text-paid' }[tone]
+  const t = { info: 'text-ink', warn: 'text-ink', error: 'text-danger', ok: 'text-paid' }[tone]
   return (
     <div role={tone === 'error' ? 'alert' : undefined} className={cx('flex items-start gap-2.5 well px-5 py-3.5 text-[.975rem] leading-relaxed', t, className)}>
-      {(tone === 'warn' || tone === 'error') && <AlertTriangle size={20} className="mt-1 shrink-0" aria-hidden />}
+      {(tone === 'warn' || tone === 'error') && <AlertTriangle size={20} className="mt-1 shrink-0 text-danger" aria-hidden />}
       {tone === 'ok' && <CheckCircle2 size={20} className="mt-1 shrink-0" aria-hidden />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -74,13 +75,13 @@ export function Modal({ title, onClose, children, footer, width, busy }: { title
   )
 }
 
-export function Confirm({ title, children, action, tone = 'debt', onConfirm, onClose, disabled }: {
-  title: string; children: ReactNode; action: string; tone?: 'debt' | 'pen'; onConfirm: () => Promise<void>; onClose: () => void; disabled?: boolean
+export function Confirm({ title, children, action, tone = 'danger', onConfirm, onClose, disabled }: {
+  title: string; children: ReactNode; action: string; tone?: 'danger' | 'pen'; onConfirm: () => Promise<void>; onClose: () => void; disabled?: boolean
 }) {
   const { busy, error, run } = useSubmit()
   return (
     <Modal title={title} onClose={onClose} busy={busy} width="30rem" footer={<>
-      <button type="button" className={cx('btn flex-1', tone === 'debt' ? 'btn-debt' : 'btn-pen')} disabled={busy || disabled} onClick={() => run(onConfirm)}>{action}</button>
+      <button type="button" className={cx('btn flex-1', tone === 'danger' ? 'btn-danger' : 'btn-pen')} disabled={busy || disabled} onClick={() => run(onConfirm)}>{action}</button>
       <button type="button" className="btn btn-plain flex-1" disabled={busy} onClick={onClose}>إلغاء</button>
     </>}>
       <div className="space-y-4">{children}{error && <Notice tone="error">{error}</Notice>}</div>
@@ -170,29 +171,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-50 md:bottom-6 flex justify-center px-4">
-        {msg && <div key={msg.n} className="flex items-center gap-2.5 rounded-full bg-[#56545c] px-6 py-3.5 font-medium text-white shadow-lg" style={{ animation: 'pop .16s ease-out' }}><CheckCircle2 size={20} aria-hidden />{msg.text}</div>}
+        {msg && <div key={msg.n} className="flex items-center gap-2.5 rounded-full bg-navy px-6 py-3.5 font-medium text-white shadow-lg" style={{ animation: 'pop .16s ease-out' }}><CheckCircle2 size={20} aria-hidden />{msg.text}</div>}
       </div>
     </ToastContext.Provider>
   )
 }
 
-/** The gradient must live in the page itself: Safari can't read it from a stylesheet. */
-export const GRADIENT = 'url(#icon-grad)'
-export function GradientDefs() {
-  return (
-    <svg width="0" height="0" aria-hidden className="absolute">
-      <linearGradient id="icon-grad" gradientUnits="userSpaceOnUse" x1="12" y1="1" x2="12" y2="23"><stop stopColor="#b174ec" /><stop offset="1" stopColor="#4f93e6" /></linearGradient>
-    </svg>
-  )
+/** The official logo file, trimmed of its empty margins. Its proportions always stay 2196 x 1064. */
+export function Logo({ className, alt = 'سوم الشعبي ماركت' }: { className?: string; alt?: string }) {
+  return <img src={logoUrl} width={2196} height={1064} alt={alt} draggable={false} className={cx('h-auto max-w-full select-none', className)} />
 }
 
 /** An icon seated in a raised key. */
 export function Gem({ icon: Icon, size = 26, className = 'size-13' }: { icon: LucideIcon; size?: number; className?: string }) {
-  return <span className={cx('gem', className)}><Icon size={size} color={GRADIENT} aria-hidden /></span>
+  return <span className={cx('gem', className)}><Icon size={size} className="text-navy" aria-hidden /></span>
 }
 
 export function CountPill({ n, label }: { n: number; label?: string }) {
-  return <span aria-label={label} className="grid h-7 min-w-9 place-items-center rounded-full bg-[#5d5b63] px-2.5 text-[.95rem] font-medium text-white">{n}</span>
+  return <span aria-label={label} className="grid h-7 min-w-9 place-items-center rounded-full bg-navy px-2.5 text-[.95rem] font-medium text-white">{n}</span>
 }
 
 export function Chips({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; label: string }) {

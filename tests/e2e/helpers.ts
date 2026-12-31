@@ -1,22 +1,13 @@
 import { createHash } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 
-export const PASSWORD = 'secret-123'
-
-export async function start(page: Page, store = 'سوبرماركت النور') {
+export async function start(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await page.goto('./')
-  await page.getByLabel(/^اسم المحل/).fill(store)
-  await page.getByLabel(/^كلمة السر/).fill(PASSWORD)
-  await page.getByLabel('أعد كتابة كلمة السر').fill(PASSWORD)
-  await page.getByRole('button', { name: 'متابعة' }).click()
-  const code = (await page.getByTestId('recovery-code').textContent())!
-  await page.getByLabel('كتبت الرمز وحفظته').check()
-  await page.getByRole('button', { name: 'متابعة' }).click()
   await expect(page.locator('main')).toBeVisible()
-  return { errors, code }
+  return { errors }
 }
 
 export const go = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h }, hash)

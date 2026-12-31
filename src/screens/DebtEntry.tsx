@@ -160,7 +160,7 @@ function DebtForm({ tx }: { tx?: Transaction }) {
                       <button key={p.id} type="button" aria-label={p.name} aria-pressed={n > 0} onClick={() => tap(p)}
                         className={cx('relative min-h-17 rounded-[1.3rem] px-3 py-2 text-lg leading-snug font-medium break-words transition-shadow', n ? 'btn-pen text-white shadow-colour' : 'bg-desk shadow-soft active:shadow-pressed')}>
                         {p.name}
-                        {n > 0 && <span aria-hidden className="absolute -end-1.5 -top-1.5 grid size-7 place-items-center rounded-full bg-desk text-[.9rem] font-bold text-pen shadow-soft">{n > 1 ? n : <Check size={17} strokeWidth={3} />}</span>}
+                        {n > 0 && <span aria-hidden className="absolute -end-1.5 -top-1.5 grid size-7 place-items-center rounded-full bg-desk text-[.9rem] font-bold text-red shadow-soft">{n > 1 ? n : <Check size={17} strokeWidth={3} />}</span>}
                       </button>
                     )
                   })}
@@ -183,7 +183,7 @@ function DebtForm({ tx }: { tx?: Transaction }) {
                     {byPrice && <AmountInput system={phone} label={`سعر ${l.name}`} value={l.price} autoFocus={activeKey === l.key} onFocus={() => setActiveKey(l.key)} onChange={(v) => setPrice(l.key, v)}
                       className={cx('my-1 min-h-10 w-20 rounded-xl bg-desk px-1 text-center font-semibold shadow-pressed outline-none', activeKey === l.key && 'ring-2 ring-pen/60')} />}
                     <button type="button" aria-label={`إضافة ${l.name} مرة أخرى`} onClick={() => append(l)} className="grid size-11 shrink-0 place-items-center rounded-2xl text-soft active:shadow-pressed"><Plus size={19} /></button>
-                    <button type="button" aria-label={`إزالة ${l.name}`} onClick={() => remove(l.key)} className="grid size-11 shrink-0 place-items-center rounded-2xl text-debt active:shadow-pressed"><X size={21} /></button>
+                    <button type="button" aria-label={`إزالة ${l.name}`} onClick={() => remove(l.key)} className="grid size-11 shrink-0 place-items-center rounded-2xl text-danger active:shadow-pressed"><X size={21} /></button>
                   </li>
                 ))}
               </ul>
@@ -201,7 +201,7 @@ function DebtForm({ tx }: { tx?: Transaction }) {
           <button type="submit" disabled={busy || total === 0} className="btn btn-pen min-h-15 shrink-0 text-lg max-md:!hidden">{saveLabel}</button>
         </aside>
 
-        <div className="sticky -bottom-px z-10 order-4 -mx-4 mt-auto -mb-4 rounded-t-[1.8rem] bg-desk p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-[0_-8px_18px_rgb(62_56_74/.16),inset_0_1.5px_0_#fff] md:hidden">
+        <div className="sticky -bottom-px z-10 order-4 -mx-4 mt-auto -mb-4 rounded-t-[1.8rem] bg-desk p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-[0_-8px_18px_rgb(0_35_111/.12),inset_0_1.5px_0_#fff] md:hidden">
           <button type="submit" disabled={busy || total === 0} className="btn btn-pen min-h-14 w-full text-lg">{saveLabel} <Money fils={total} /></button>
         </div>
       </div>

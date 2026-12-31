@@ -1,7 +1,6 @@
-import { CalendarDays, ChevronLeft, DatabaseBackup, FileText, History, House, Lock, Menu, NotebookPen, Package, RefreshCw, Settings as Cog, Users } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { CalendarDays, ChevronLeft, DatabaseBackup, FileText, History, House, Menu, NotebookPen, Package, RefreshCw, Settings as Cog, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Link, MemoryRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { getAuth } from './data/auth'
 import { ensureCatalog } from './data/products'
 import { applyUpdate, onUpdateReady } from './pwa'
 import Audit from './screens/Audit'
@@ -9,40 +8,27 @@ import Backup from './screens/Backup'
 import Customers from './screens/Customers'
 import Daily from './screens/Daily'
 import { EditDebt, NewDebt } from './screens/DebtEntry'
-import { LockScreen, Setup } from './screens/Gate'
 import Home from './screens/Home'
 import Products from './screens/Products'
 import Reports from './screens/Reports'
 import Settings from './screens/Settings'
-import { cx, Empty, Gem, GRADIENT, GradientDefs, Notice, Page, ToastProvider } from './ui/kit'
-import { AppStateProvider, useApp } from './ui/state'
+import { cx, Empty, Gem, Logo, Notice, Page, ToastProvider } from './ui/kit'
+import { AppStateProvider } from './ui/state'
 
 /** Set only when building a try-out copy for a sandboxed preview page. */
 const PREVIEW = import.meta.env.VITE_PREVIEW === '1'
 const Router = PREVIEW ? MemoryRouter : HashRouter
 
 export default function App() {
-  const [gate, setGate] = useState<'loading' | 'setup' | 'locked' | 'open' | 'error'>('loading')
-  const [entered, setEntered] = useState(false)
-  useEffect(() => { ensureCatalog().then(getAuth).then((a) => setGate(a ? 'locked' : 'setup')).catch((e) => { console.error(e); setGate('error') }) }, [])
-  const enter = () => { setEntered(true); setGate('open'); void navigator.storage?.persist?.().catch(() => {}) }
-  const lock = useCallback(() => setGate('locked'), [])
+  const [state, setState] = useState<'loading' | 'open' | 'error'>('loading')
+  useEffect(() => {
+    ensureCatalog().then(() => setState('open')).catch((e) => { console.error(e); setState('error') })
+    void navigator.storage?.persist?.().catch(() => {})
+  }, [])
 
-  if (gate === 'loading') return null
-  if (gate === 'error') return <div className="mx-auto max-w-lg p-6 pt-20"><Notice tone="error"><p className="font-semibold">تعذّر فتح قاعدة البيانات على هذا الجهاز.</p><p>أغلق وضع التصفح الخاص إن كان مفعّلًا، وتأكد من وجود مساحة كافية، ثم أعد فتح التطبيق.</p></Notice></div>
-  return (
-    <>
-      <GradientDefs />
-      {gate === 'setup' && <Setup onDone={enter} />}
-      {gate === 'locked' && <LockScreen onUnlock={enter} />}
-      {/* Kept mounted but hidden while locked, so a half-written entry is not lost. */}
-      {entered && (
-        <div className="h-full" hidden={gate !== 'open'}>
-          <AppStateProvider lock={lock}><ToastProvider><Router><Shell active={gate === 'open'} /></Router></ToastProvider></AppStateProvider>
-        </div>
-      )}
-    </>
-  )
+  if (state === 'loading') return null
+  if (state === 'error') return <div className="mx-auto max-w-lg p-6 pt-20"><Logo className="mx-auto mb-8 w-48" /><Notice tone="error"><p className="font-semibold">تعذّر فتح قاعدة البيانات على هذا الجهاز.</p><p>أغلق وضع التصفح الخاص إن كان مفعّلًا، وتأكد من وجود مساحة كافية، ثم أعد فتح التطبيق.</p></Notice></div>
+  return <AppStateProvider><ToastProvider><Router><Shell /></Router></ToastProvider></AppStateProvider>
 }
 
 const NAV = [
@@ -56,28 +42,10 @@ const NAV = [
   { to: '/settings', label: 'الإعدادات', icon: Cog },
 ]
 
-function useAutoLock(active: boolean) {
-  const { settings, lock } = useApp()
-  const last = useRef(Date.now())
-  useEffect(() => {
-    if (!active || !settings.autoLockMinutes) return
-    last.current = Date.now()
-    const touch = () => { last.current = Date.now() }
-    const check = () => { if (Date.now() - last.current >= settings.autoLockMinutes * 60_000) lock() }
-    const visible = () => { if (document.visibilityState === 'visible') check() }
-    const t = setInterval(check, 5000)
-    for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, touch, { passive: true, capture: true })
-    window.addEventListener('scroll', touch, { passive: true, capture: true })
-    document.addEventListener('visibilitychange', visible)
-    return () => { clearInterval(t); for (const e of ['pointerdown', 'keydown', 'scroll']) window.removeEventListener(e, touch, { capture: true }); document.removeEventListener('visibilitychange', visible) }
-  }, [active, settings.autoLockMinutes, lock])
-}
-
 /** External keyboard: "/" searches and "N" opens a new debt, whatever the keyboard language. */
-function useShortcuts(active: boolean) {
+function useShortcuts() {
   const nav = useNavigate()
   useEffect(() => {
-    if (!active) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || document.querySelector('dialog[open]')) return
@@ -90,13 +58,11 @@ function useShortcuts(active: boolean) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, nav])
+  }, [nav])
 }
 
-function Shell({ active }: { active: boolean }) {
-  useAutoLock(active)
-  useShortcuts(active)
-  const { settings, lock } = useApp()
+function Shell() {
+  useShortcuts()
   const { pathname } = useLocation()
   const [update, setUpdate] = useState(false)
   useEffect(() => onUpdateReady(() => setUpdate(true)), [])
@@ -107,14 +73,13 @@ function Shell({ active }: { active: boolean }) {
     <div className="flex h-dvh flex-col md:flex-row">
       <div className="hidden shrink-0 py-4 ps-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:block">
         <nav aria-label="التنقل الرئيسي" className="sheet scroll no-bar flex h-full w-25 flex-col gap-1.5 px-2.5 py-4 xl:w-58 xl:px-4">
-          <Link to="/" className="mb-2 flex min-h-12 shrink-0 flex-col justify-center text-center leading-tight font-semibold xl:text-xl">دفتر الذمم{settings.storeName && <span className="mt-0.5 block truncate text-[.95rem] font-normal text-soft max-xl:hidden">{settings.storeName}</span>}</Link>
+          <Link to="/" aria-label="الرئيسية، سوم الشعبي ماركت" className="mb-4 block shrink-0 px-1 py-1.5 xl:px-4"><Logo alt="" className="mx-auto w-full" /></Link>
           <NavLink to="/debt/new" className="btn btn-pen nav-item mb-2 shrink-0 max-xl:flex-col max-xl:gap-0.5 max-xl:!px-1 max-xl:py-2 max-xl:text-[.925rem]"><NotebookPen size={23} aria-hidden />تسجيل دين</NavLink>
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('nav-item flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 max-xl:min-h-15 max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:px-1 max-xl:text-[.875rem]', isActive ? 'font-semibold text-pen shadow-pressed' : 'font-medium text-ink active:shadow-pressed')}>
-              {({ isActive }) => <><n.icon size={23} color={isActive ? GRADIENT : '#5c5a63'} aria-hidden /><span className="max-xl:hidden">{n.label}</span><span className="leading-tight xl:hidden">{n.short ?? n.label}</span></>}
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('nav-item relative flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 max-xl:min-h-15 max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:px-1 max-xl:text-[.875rem]', isActive ? 'font-semibold text-pen shadow-pressed' : 'font-medium text-ink active:shadow-pressed')}>
+              {({ isActive }) => <>{isActive && <span aria-hidden className="absolute inset-y-3 start-0 w-1 rounded-full bg-red" />}<n.icon size={23} className={isActive ? 'text-navy' : 'text-soft'} aria-hidden /><span className="max-xl:hidden">{n.label}</span><span className="leading-tight xl:hidden">{n.short ?? n.label}</span></>}
             </NavLink>
           ))}
-          <button type="button" onClick={lock} className="nav-item mt-auto flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 font-medium active:shadow-pressed max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:py-1.5 max-xl:text-[.875rem]"><Lock size={23} color="#5c5a63" aria-hidden />قفل</button>
         </nav>
       </div>
 
@@ -141,7 +106,7 @@ function Shell({ active }: { active: boolean }) {
       </main>
 
       {!entry && (
-        <nav aria-label="التنقل" className="z-10 grid shrink-0 grid-cols-5 rounded-t-[1.8rem] bg-desk pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_18px_rgb(62_56_74/.16),inset_0_1.5px_0_#fff] md:hidden">
+        <nav aria-label="التنقل" className="z-10 grid shrink-0 grid-cols-5 rounded-t-[1.8rem] bg-desk pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_18px_rgb(0_35_111/.12),inset_0_1.5px_0_#fff] md:hidden">
           <Tab to="/" label="الرئيسية" icon={House} end /><Tab to="/customers" label="العملاء" icon={Users} />
           <Link to="/debt/new" className="nav-item flex flex-col items-center justify-center py-1.5 text-[.875rem] font-semibold text-pen"><span className="btn-pen grid size-11 place-items-center rounded-2xl text-white"><NotebookPen size={22} aria-hidden /></span>دين</Link>
           <Tab to="/daily" label="الملخص" icon={CalendarDays} /><Tab to="/more" label="المزيد" icon={Menu} on={inMore} />
@@ -152,15 +117,13 @@ function Shell({ active }: { active: boolean }) {
 }
 
 function Tab({ to, label, icon: Icon, end, on }: { to: string; label: string; icon: typeof House; end?: boolean; on?: boolean }) {
-  return <NavLink to={to} end={end} className={({ isActive }) => cx('nav-item flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.875rem]', isActive || on ? 'font-semibold text-pen' : 'text-soft')}>{({ isActive }) => <><Icon size={24} color={isActive || on ? GRADIENT : undefined} aria-hidden />{label}</>}</NavLink>
+  return <NavLink to={to} end={end} className={({ isActive }) => cx('nav-item flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.875rem]', isActive || on ? 'font-semibold text-pen' : 'text-soft')}><Icon size={24} aria-hidden />{label}</NavLink>
 }
 
 function More() {
-  const { lock } = useApp()
   return (
     <Page title="المزيد"><ul className="sheet divide-y divide-ruled overflow-hidden">
       {NAV.slice(3).map((n) => <li key={n.to}><Link to={n.to} className="row-tap min-h-17 px-5 text-lg font-medium"><Gem icon={n.icon} size={22} className="size-11" /><span className="flex-1">{n.label}</span><ChevronLeft size={20} className="text-soft" aria-hidden /></Link></li>)}
-      <li><button type="button" onClick={lock} className="row-tap min-h-17 px-5 text-lg font-medium"><Gem icon={Lock} size={22} className="size-11" />قفل التطبيق</button></li>
     </ul></Page>
   )
 }

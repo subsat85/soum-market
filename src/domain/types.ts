@@ -82,8 +82,6 @@ export interface Settings {
   storeName: string
   alertEnabled: boolean
   alertThresholdFils: number
-  /** 0 = never lock automatically */
-  autoLockMinutes: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -91,7 +89,6 @@ export const DEFAULT_SETTINGS: Settings = {
   storeName: '',
   alertEnabled: true,
   alertThresholdFils: 50_000,
-  autoLockMinutes: 5,
 }
 
 export const balanceOf = (c: Pick<Customer, 'totalDebtFils' | 'totalPaidFils'>) => c.totalDebtFils - c.totalPaidFils

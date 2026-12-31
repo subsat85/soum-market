@@ -1,6 +1,7 @@
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib'
 import { dayKey, formatDateTime, formatDay, formatDayNumeric, formatTime } from '../domain/dates'
+import { BRAND, logoShapes } from '../domain/brand'
 import { formatFils } from '../domain/money'
 import type { Statement } from '../domain/statement'
 import { visualRuns } from './bidi'
@@ -12,6 +13,8 @@ export interface PdfInput {
   /** First transaction day, used when the period has no start date. */
   firstDay: string | null
   generatedAt: number
+  /** Text of the official logo SVG. */
+  logoSvg: string
   fonts: { regular: ArrayBuffer | Uint8Array; bold: ArrayBuffer | Uint8Array }
 }
 
@@ -19,11 +22,11 @@ const W = 595.28
 const H = 841.89
 const M = 40
 const RIGHT = W - M
-const INK = rgb(0.09, 0.16, 0.27)
+const hex = (h: string) => rgb(...([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]))
+const INK = hex(BRAND.navy)
 const SOFT = rgb(0.36, 0.42, 0.5)
 const LINE = rgb(0.82, 0.86, 0.91)
 const BAND = rgb(0.945, 0.96, 0.98)
-const RED = rgb(0.71, 0.17, 0.2)
 const GREEN = rgb(0.07, 0.43, 0.3)
 
 export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
@@ -38,7 +41,7 @@ export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
 
   doc.setTitle(`كشف حساب ${customer.name}`)
   doc.setLanguage('ar')
-  doc.setCreator('دفتر الذمم')
+  doc.setCreator(BRAND.name)
   doc.setCreationDate(new Date(input.generatedAt))
 
   let page: PDFPage
@@ -111,9 +114,12 @@ export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
 
   // Heading
   text('كشف حساب عميل', RIGHT, y - 18, { f: bold, size: 20 })
-  text(input.storeName || 'دفتر الذمم', M, y - 14, { f: bold, size: 12, align: 'left' })
-  text(`تاريخ الإصدار ${formatDateTime(input.generatedAt)}`, M, y - 30, { size: 9, color: SOFT, align: 'left' })
-  y -= 46
+  text(`تاريخ الإصدار ${formatDateTime(input.generatedAt)}`, RIGHT, y - 37, { size: 9, color: SOFT })
+  if (input.storeName) text(input.storeName, RIGHT, y - 52, { f: bold, size: 10.5 })
+  const { shapes, box } = logoShapes(input.logoSvg)
+  const scale = 112 / box.w
+  for (const s of shapes) page!.drawSvgPath(s.d, { x: M - box.x * scale, y: y + 4 + box.y * scale, scale, color: hex(s.fill) })
+  y -= 62
   rule(y, INK, 1.4)
   y -= 22
 
@@ -131,7 +137,7 @@ export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
   page!.drawRectangle({ x: M, y: y - boxH, width: W - 2 * M, height: boxH, color: BAND })
   const cells: [string, string, RGB][] = [
     ['الرصيد الافتتاحي', balanceText(st.openingFils), INK],
-    ['مجموع الديون', formatFils(st.debtFils), RED],
+    ['مجموع الديون', formatFils(st.debtFils), INK],
     ['مجموع الدفعات', formatFils(st.paidFils), GREEN],
     ['الرصيد الختامي', balanceText(st.closingFils), INK],
   ]
@@ -172,7 +178,7 @@ export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
     text(formatTime(tx.occurredAt), COL.date, y - 27, { size: 8.5, color: SOFT })
     text(tx.type === 'debt' ? 'دين' : 'دفعة', COL.details, y - 15, { f: bold, size: 9.5 })
     body.forEach((l, i) => text(l.s, COL.details, y - 28 - i * 13, { size: l.color === SOFT ? 8.5 : 9, color: l.color }))
-    if (tx.type === 'debt') text(formatFils(tx.amountFils), COL.debt, y - 15, { f: bold, size: 9.5, color: RED })
+    if (tx.type === 'debt') text(formatFils(tx.amountFils), COL.debt, y - 15, { f: bold, size: 9.5, color: INK })
     else text(formatFils(tx.amountFils), COL.paid, y - 15, { f: bold, size: 9.5, color: GREEN })
     text(balanceText(balanceAfter), COL.balance, y - 15, { f: bold, size: 9.5, align: 'left' })
     y -= h
@@ -183,7 +189,7 @@ export async function buildStatementPdf(input: PdfInput): Promise<Uint8Array> {
   ensure(64)
   page!.drawRectangle({ x: M, y: y - 26, width: W - 2 * M, height: 26, color: BAND })
   text('المجموع', COL.date, y - 17, { f: bold, size: 10 })
-  text(formatFils(st.debtFils), COL.debt, y - 17, { f: bold, size: 10, color: RED })
+  text(formatFils(st.debtFils), COL.debt, y - 17, { f: bold, size: 10, color: INK })
   text(formatFils(st.paidFils), COL.paid, y - 17, { f: bold, size: 10, color: GREEN })
   text(balanceText(st.closingFils), COL.balance, y - 17, { f: bold, size: 10, align: 'left' })
   y -= 50

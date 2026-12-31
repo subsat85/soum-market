@@ -46,7 +46,7 @@ export default function Products() {
                   <span className={cx('min-w-0 flex-1 text-lg leading-snug font-medium break-words', !p.active && 'text-soft line-through decoration-1')}>{p.name}</span>
                   <input type="checkbox" role="switch" className="switch mx-1" aria-label={`إظهار ${p.name}`} checked={p.active} onChange={(e) => void act(() => updateProduct(p.id, { active: e.target.checked }))} />
                   <button type="button" aria-label={`تعديل ${p.name}`} className="grid size-11 place-items-center rounded-2xl text-pen active:shadow-pressed" onClick={() => setEdit(p)}><Pencil size={20} /></button>
-                  <button type="button" aria-label={`حذف ${p.name}`} className="grid size-11 place-items-center rounded-2xl text-debt active:shadow-pressed" onClick={() => setDel(p)}><Trash2 size={20} /></button>
+                  <button type="button" aria-label={`حذف ${p.name}`} className="grid size-11 place-items-center rounded-2xl text-danger active:shadow-pressed" onClick={() => setDel(p)}><Trash2 size={20} /></button>
                 </>}
               </SortableList>
             ) : <p className="well px-6 py-5 text-soft">لا توجد منتجات في هذا القسم.</p>}
@@ -104,7 +104,7 @@ function Categories({ categories, products, onClose }: { categories: Category[];
           <span className="min-w-0 flex-1 text-lg font-medium">{c.name}</span>
           <CountPill n={products.filter((p) => p.categoryId === c.id).length} />
           <button type="button" aria-label={`تعديل ${c.name}`} className="grid size-11 place-items-center rounded-2xl text-pen active:shadow-pressed" onClick={() => { setEditing(c.id); setName(c.name); setError(null) }}><Pencil size={20} /></button>
-          <button type="button" aria-label={`حذف ${c.name}`} className="grid size-11 place-items-center rounded-2xl text-debt active:shadow-pressed" onClick={() => run(() => deleteCategory(c.id))}><Trash2 size={20} /></button>
+          <button type="button" aria-label={`حذف ${c.name}`} className="grid size-11 place-items-center rounded-2xl text-danger active:shadow-pressed" onClick={() => run(() => deleteCategory(c.id))}><Trash2 size={20} /></button>
         </>}
       </SortableList>
       <button type="button" className="btn btn-quiet mt-5 w-full" disabled={busy} onClick={() => run(async () => { const n = await addMissingDefaults(); toast(n ? `أُضيفت المنتجات الناقصة: ${n}` : 'كل المنتجات الجاهزة موجودة') })}>إضافة المنتجات الجاهزة الناقصة</button>

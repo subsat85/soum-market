@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import boldUrl from '../assets/fonts/IBMPlexSansArabic-SemiBold.ttf?url'
 import regularUrl from '../assets/fonts/IBMPlexSansArabic-Regular.ttf?url'
+import logoSvg from '../assets/brand/soum-market-logo.svg?raw'
 import { db } from '../data/db'
 import { dayKey, formatDay, formatDayNumeric, formatTime, isDayKey, monthEnd, monthStart } from '../domain/dates'
 import { formatFils } from '../domain/money'
@@ -57,7 +58,7 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
     const t = setTimeout(async () => {
       try {
         const [{ buildStatementPdf }, regular, bold] = await Promise.all([import('../pdf/statementPdf'), ...[regularUrl, boldUrl].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error('font'); return r.arrayBuffer() }))])
-        const bytes = await buildStatementPdf({ storeName: settings.storeName, customer, statement: st, firstDay, generatedAt: Date.now(), fonts: { regular, bold } })
+        const bytes = await buildStatementPdf({ storeName: settings.storeName, customer, statement: st, firstDay, generatedAt: Date.now(), logoSvg, fonts: { regular, bold } })
         if (!live) return
         const name = `كشف حساب ${customer.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim()} ${end}.pdf`
         const file = new File([bytes as BlobPart], name, { type: 'application/pdf' })
@@ -76,7 +77,7 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
     else if (r === 'done') setShareNote('أُغلقت نافذة المشاركة. تأكد داخل WhatsApp أن الملف أُرسل.')
   }
   const wa = whatsappNumber(customer.phone)
-  const message = st ? `مرحبًا ${customer.name}،\nكشف حسابك${settings.storeName ? ` لدى ${settings.storeName}` : ''} حتى ${formatDay(end)}:\nالرصيد المستحق ${formatFils(st.closingFils)} دينار.` : ''
+  const message = st ? `مرحبًا ${customer.name}،\nكشف حسابك${` لدى ${settings.storeName || 'سوم الشعبي ماركت'}`} حتى ${formatDay(end)}:\nالرصيد المستحق ${formatFils(st.closingFils)} دينار.` : ''
 
   return (
     <Page wide title="كشف حساب عميل" actions={<button type="button" className="btn btn-plain" onClick={onChange}>تغيير العميل</button>}>
@@ -97,7 +98,7 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
           {!valid && <Notice tone="error">تاريخ البداية يجب أن يكون قبل تاريخ النهاية.</Notice>}
           {failed && <Notice tone="error">تعذّر إنشاء ملف PDF. افتح التطبيق مرة واحدة مع إنترنت ثم أعد المحاولة.</Notice>}
           <div className="space-y-3.5">
-            <button type="button" className="btn btn-paid min-h-14 w-full text-lg" disabled={!pdf} onClick={share}><Share2 size={22} aria-hidden />{pdf || failed || !valid ? 'مشاركة عبر WhatsApp' : 'يجري تجهيز الملف'}</button>
+            <button type="button" className="btn btn-pen min-h-14 w-full text-lg" disabled={!pdf} onClick={share}><Share2 size={22} aria-hidden />{pdf || failed || !valid ? 'مشاركة عبر WhatsApp' : 'يجري تجهيز الملف'}</button>
             <div className="grid grid-cols-2 gap-3.5">
               <button type="button" className="btn btn-plain !px-3" disabled={!pdf} onClick={() => pdf && downloadBlob(pdf.file, pdf.file.name)}><Download size={20} aria-hidden />تنزيل PDF</button>
               {pdf ? <a className="btn btn-plain !px-3" href={pdf.url} target="_blank" rel="noreferrer"><ExternalLink size={20} aria-hidden />فتح للطباعة</a> : <button type="button" className="btn btn-plain !px-3" disabled>فتح للطباعة</button>}
@@ -136,7 +137,7 @@ function StatementView({ customer, onChange }: { customer: Customer; onChange: (
           <p className="mb-4">المتصفح لا يستطيع إرفاق الملف بنفسه، لذلك تُرفقه أنت داخل المحادثة.</p>
           <ol className="space-y-3">
             <li className="flex items-center justify-between gap-3 plate p-3.5 ps-5"><span><b>1.</b> نزّل ملف PDF</span><button type="button" className="btn btn-plain" onClick={() => downloadBlob(pdf.file, pdf.file.name)}><Download size={20} aria-hidden />تنزيل</button></li>
-            <li className="flex items-center justify-between gap-3 plate p-3.5 ps-5"><span><b>2.</b> {wa ? 'افتح محادثة العميل' : 'افتح WhatsApp واختر العميل'}</span><a className="btn btn-paid" target="_blank" rel="noreferrer" href={`https://wa.me/${wa ?? ''}?text=${encodeURIComponent(message)}`}><MessageCircle size={20} aria-hidden />فتح</a></li>
+            <li className="flex items-center justify-between gap-3 plate p-3.5 ps-5"><span><b>2.</b> {wa ? 'افتح محادثة العميل' : 'افتح WhatsApp واختر العميل'}</span><a className="btn btn-pen" target="_blank" rel="noreferrer" href={`https://wa.me/${wa ?? ''}?text=${encodeURIComponent(message)}`}><MessageCircle size={20} aria-hidden />فتح</a></li>
             <li className="plate p-3.5 ps-5"><b>3.</b> أرفق الملف من «التنزيلات» ثم اضغط إرسال</li>
           </ol>
         </Modal>

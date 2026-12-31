@@ -117,7 +117,8 @@ describe('upgrade from version 1', () => {
     expect(await db.transactions.toArray()).toEqual(txs)
     expect(await db.audit.toArray()).toEqual([auditRow])
     expect(await db.settings.get('app')).toEqual(settings)
-    expect(await db.meta.get('auth')).toEqual(auth)
+    // The login no longer exists, so its password hash is the one thing that is removed
+    expect(await db.meta.get('auth')).toBeUndefined()
   }
   it('keeps all data and custom products, and adds no products to an existing list', async () => {
     await makeV1(oldProducts)
@@ -129,6 +130,23 @@ describe('upgrade from version 1', () => {
     await makeV1([])
     await untouched()
     expect(await db.products.count()).toBe(55)
+  })
+  it('opens a version 2 database that had a password, keeping everything else', async () => {
+    db.close(); await Dexie.delete(DB_NAME)
+    const v2 = new Dexie(DB_NAME)
+    v2.version(1).stores({ customers: 'id, nameKey, phoneKey, lastViewedAt', products: 'id, nameKey', transactions: 'id, customerId, occurredAt', audit: 'id, at, entityId, customerId', settings: 'key', meta: 'key' })
+    v2.version(2).stores({ products: 'id, nameKey, categoryId', categories: 'id' })
+    const category = { id: 'mine', name: 'قسمي', nameKey: 'قسمي', order: 0, createdAt: 1, updatedAt: 1 }
+    const product = { ...oldProducts[0], categoryId: 'mine', order: 7, active: false }
+    await v2.table('customers').add(customer); await v2.table('transactions').bulkAdd(txs); await v2.table('audit').add(auditRow)
+    await v2.table('settings').add(settings); await v2.table('meta').bulkAdd([auth, { key: 'catalog', checkedAt: 1 }, { key: 'device', lastBackupAt: 9 }])
+    await v2.table('categories').add(category); await v2.table('products').add(product)
+    v2.close()
+    await db.open(); await ensureCatalog()
+    await untouched()
+    expect(await db.categories.toArray()).toEqual([category])
+    expect(await db.products.toArray()).toEqual([product])
+    expect((await db.meta.toArray()).map((m) => m.key).sort()).toEqual(['catalog', 'device'])
   })
   it('restores a version 1 backup file', async () => {
     await freshDb(); await ensureCatalog()

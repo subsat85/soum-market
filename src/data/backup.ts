@@ -52,7 +52,6 @@ export async function readAll(): Promise<BackupData> {
   }))
 }
 
-/** The password is left out on purpose: a restored copy opens with the device's own password. */
 export async function createBackup(): Promise<{ json: string; fileName: string; summary: BackupSummary }> {
   const data = await readAll()
   const now = new Date()
@@ -149,8 +148,8 @@ function parseData(raw: unknown, version: number): BackupData {
   }
 
   const s = raw.settings
-  need(isObj(s) && isStr(s.storeName) && typeof s.alertEnabled === 'boolean' && isValidAmount(s.alertThresholdFils) && Number.isSafeInteger(s.autoLockMinutes) && (s.autoLockMinutes as number) >= 0, 'الإعدادات تالفة')
-  const settings: Settings = { ...DEFAULT_SETTINGS, storeName: s.storeName, alertEnabled: s.alertEnabled, alertThresholdFils: s.alertThresholdFils, autoLockMinutes: s.autoLockMinutes as number }
+  need(isObj(s) && isStr(s.storeName) && typeof s.alertEnabled === 'boolean' && isValidAmount(s.alertThresholdFils), 'الإعدادات تالفة')
+  const settings: Settings = { ...DEFAULT_SETTINGS, storeName: s.storeName, alertEnabled: s.alertEnabled, alertThresholdFils: s.alertThresholdFils }
 
   const audit = list(raw.audit, 'سجل التعديلات').map((a): AuditEntry => {
     need(isId(a.id) && isTime(a.at) && isStr(a.entity) && isStr(a.entityId) && isStr(a.action) && isStr(a.label) && (a.customerId === null || isStr(a.customerId)) && (a.before === null || isObj(a.before)) && (a.after === null || isObj(a.after)), 'سجل تعديل تالف')
@@ -166,7 +165,7 @@ export interface ParsedBackup { exportedAt: number; summary: BackupSummary; data
 export async function parseBackup(text: string): Promise<ParsedBackup> {
   let f: unknown
   try { f = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new AppError('الملف ليس نسخة احتياطية مقروءة، أو أنه لم يُحفظ كاملًا. لم يتغيّر أي سجل.') }
-  need(isObj(f) && f.format === BACKUP_FORMAT, 'ليس نسخة احتياطية من دفتر الذمم')
+  need(isObj(f) && f.format === BACKUP_FORMAT, 'ليس نسخة احتياطية من هذا التطبيق')
   need(Number.isSafeInteger(f.version) && (f.version as number) >= 1, 'رقم إصدار النسخة غير معروف')
   if ((f.version as number) > BACKUP_VERSION) throw new AppError('هذه النسخة من إصدار أحدث للتطبيق. حدّث التطبيق ثم أعد المحاولة.')
   need(isStr(f.checksum) && (await sha256(JSON.stringify(f.data))) === f.checksum, 'المحتوى تغيّر أو تلف بعد التصدير')

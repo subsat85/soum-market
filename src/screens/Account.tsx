@@ -68,7 +68,7 @@ export default function Account({ id }: { id: string }) {
           {over && <Notice tone="warn" className="mt-3">الرصيد أعلى من حد التنبيه (<Money fils={settings.alertThresholdFils} /> د.أ).</Notice>}
           <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3">
             <button type="button" className="btn btn-pen !px-3 whitespace-nowrap max-md:col-span-2" disabled={archived} onClick={() => nav(`/debt/new?customer=${id}`)}><NotebookPen size={20} aria-hidden />تسجيل دين</button>
-            <button type="button" className="btn btn-paid !px-3 whitespace-nowrap" disabled={archived || balance === 0} onClick={() => setDialog('pay')}><HandCoins size={20} aria-hidden />تسجيل دفعة</button>
+            <button type="button" className="btn btn-plain !text-navy !px-3 whitespace-nowrap" disabled={archived || balance === 0} onClick={() => setDialog('pay')}><HandCoins size={20} aria-hidden />تسجيل دفعة</button>
             <button type="button" className="btn btn-plain !px-3 whitespace-nowrap" onClick={() => nav(`/reports?customer=${id}`)}><FileText size={20} aria-hidden />كشف حساب</button>
           </div>
         </div>

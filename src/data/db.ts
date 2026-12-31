@@ -2,20 +2,10 @@ import Dexie, { type Table } from 'dexie'
 import { defaultCategories, placeOldProducts } from '../domain/catalog'
 import type { AuditAction, AuditEntity, AuditEntry, Category, Customer, Product, Settings, Transaction } from '../domain/types'
 
-export interface AuthRecord {
-  key: 'auth'
-  algorithm: 'PBKDF2-SHA-256'
-  iterations: number
-  salt: string
-  hash: string
-  recoverySalt: string
-  recoveryHash: string
-  updatedAt: number
-}
 export interface DeviceRecord { key: 'device'; lastBackupAt: number | null }
 /** Present once the starting catalogue has been considered on this device. */
 export interface CatalogRecord { key: 'catalog'; checkedAt: number }
-export type MetaRecord = AuthRecord | DeviceRecord | CatalogRecord
+export type MetaRecord = DeviceRecord | CatalogRecord
 
 /**
  * The name is specific on purpose: every GitHub Pages site of one account shares
@@ -36,7 +26,7 @@ export class DebtBookDB extends Dexie {
     super(name)
     /*
      * Migrations: never edit a version that has been released. Add
-     *   this.version(3).stores({ ... }).upgrade(async (tx) => { ... })
+     *   this.version(4).stores({ ... }).upgrade(async (tx) => { ... })
      * Dexie runs every missing step inside one upgrade transaction, so a failed
      * step leaves the previous version untouched.
      */
@@ -55,6 +45,8 @@ export class DebtBookDB extends Dexie {
       await tx.table('categories').bulkAdd(defaultCategories(Date.now()))
       await tx.table('products').bulkPut(placeOldProducts(old))
     })
+    // 3: the login was removed, so the stored password hash goes too. Nothing else changes.
+    this.version(3).stores({}).upgrade((tx) => tx.table('meta').delete('auth'))
   }
 }
 

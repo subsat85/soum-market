@@ -36,7 +36,7 @@ export function PaymentModal({ customer, tx, onClose, onDone }: { customer: Cust
 
   return (
     <Modal title={tx ? 'تعديل الدفعة' : `دفعة من ${customer.name}`} onClose={onClose} busy={busy} width="46rem"
-      footer={<><button type="submit" form="payment-form" className="btn btn-paid flex-1" disabled={busy || !fils || over}>{tx ? 'حفظ التعديل' : 'تسجيل الدفعة'}</button><button type="button" className="btn btn-plain" disabled={busy} onClick={onClose}>إلغاء</button></>}>
+      footer={<><button type="submit" form="payment-form" className="btn btn-pen flex-1" disabled={busy || !fils || over}>{tx ? 'حفظ التعديل' : 'تسجيل الدفعة'}</button><button type="button" className="btn btn-plain" disabled={busy} onClick={onClose}>إلغاء</button></>}>
       <form id="payment-form" className="grid gap-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
         <div className="space-y-4">
           <div>
@@ -126,7 +126,7 @@ export function TransactionModal({ txId, onClose }: { txId: string; onClose: () 
   return (
     <Modal title={`${typeName(tx)}، ${customer.name}`} onClose={onClose} busy={busy} width="36rem" footer={tx.deletedAt === null ? <>
       <button type="button" className="btn btn-pen flex-1" onClick={() => (tx.type === 'debt' ? nav(`/debt/${tx.id}/edit`) : setMode('edit'))}><Pencil size={20} aria-hidden />تعديل</button>
-      <button type="button" className="btn btn-plain flex-1 !text-debt" onClick={() => setMode('delete')}><Trash2 size={20} aria-hidden />حذف</button>
+      <button type="button" className="btn btn-plain flex-1 !text-danger" onClick={() => setMode('delete')}><Trash2 size={20} aria-hidden />حذف</button>
     </> : <button type="button" disabled={busy} className="btn btn-pen flex-1" onClick={() => run(async () => { await restoreTransaction(tx.id); toast('استُرجعت العملية') })}><RotateCcw size={20} aria-hidden />استرجاع العملية</button>}>
       <div className="space-y-5">
         {tx.deletedAt !== null && <Notice tone="warn">هذه العملية محذوفة ولا تدخل في الرصيد.</Notice>}

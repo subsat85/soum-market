@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { addCustomer, go, PASSWORD, restore, sampleBackup, start } from './helpers'
+import { addCustomer, go, restore, sampleBackup, start } from './helpers'
 
 test('daily work: debts, payments, edits, deletes, balances, persistence', async ({ page }) => {
   const { errors } = await start(page)
@@ -79,13 +79,8 @@ test('daily work: debts, payments, edits, deletes, balances, persistence', async
   await expect(page.locator('main')).toContainText('31.250')
   await expect(page.getByTestId('debt-count')).toHaveText('عمليتان')
 
-  // Everything is still there after a reload, behind the password
+  // Everything is still there after a reload
   await page.reload()
-  await page.getByLabel('كلمة السر').fill('wrong-pass')
-  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
-  await expect(page.getByRole('alert')).toContainText('غير صحيحة')
-  await page.getByLabel('كلمة السر').fill(PASSWORD)
-  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
   await go(page, '/customers')
   await page.getByRole('button', { name: /صهيب/ }).click()
   await expect(ledger.getByRole('listitem')).toHaveCount(4)
@@ -208,8 +203,6 @@ test('products: drag to reorder, hide, and both survive a reload', async ({ page
   await page.getByLabel('إظهار زبدة').click()
   await expect(page.getByLabel('إظهار زبدة')).not.toBeChecked()
   await page.reload()
-  await page.getByLabel('كلمة السر').fill(PASSWORD)
-  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
   await go(page, '/products')
   await page.getByRole('group', { name: 'الأقسام' }).getByRole('button', { name: 'ألبان ومبردات' }).click()
   await expect.poll(order).toEqual(want)
@@ -231,8 +224,6 @@ test('statement PDF, WhatsApp fallback and offline use', async ({ page, context,
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
     await context.setOffline(true)
     await page.reload()
-    await page.getByLabel('كلمة السر').fill(PASSWORD)
-    await page.getByRole('button', { name: 'فتح الدفتر' }).click()
   }
   await go(page, '/reports?customer=c0')
   await page.getByRole('button', { name: 'آخر 3 أشهر' }).click()
@@ -246,33 +237,64 @@ test('statement PDF, WhatsApp fallback and offline use', async ({ page, context,
   expect(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([])
 })
 
-test('recovery code opens a locked book', async ({ page }) => {
-  const { code } = await start(page)
+test('opens straight on the dashboard, with the logo and no login anywhere', async ({ page }) => {
+  await start(page)
+  await expect(page).toHaveTitle('SOUM MARKET')
+  await expect(page.getByTestId('total')).toContainText('إجمالي الذمم')
+  await expect(page.locator('dialog, input[type=password]')).toHaveCount(0)
+  await expect(page.getByText(/كلمة السر|دفتر الذمم/)).toHaveCount(0)
+  const logos = page.locator('img[src*="logo"]:visible')
+  expect(await logos.count()).toBeGreaterThan(0)
+  for (const l of await logos.all()) {
+    const r = await l.evaluate((i: HTMLImageElement) => { const b = i.getBoundingClientRect(); return { loaded: i.complete && i.naturalWidth > 0, ratio: b.width / b.height } })
+    expect(r.loaded).toBe(true)
+    expect(Math.abs(r.ratio - 2196 / 1064)).toBeLessThan(0.03)
+  }
   await go(page, '/settings')
-  await page.getByRole('button', { name: 'قفل الآن' }).click()
-  await page.getByRole('button', { name: 'نسيت كلمة السر' }).click()
-  await page.getByLabel('رمز الاسترداد').fill(code)
-  await page.getByLabel(/^كلمة سر جديدة/).fill('brand-new-1')
-  await page.getByRole('button', { name: 'تعيين كلمة السر' }).click()
-  await page.getByLabel('كتبت الرمز وحفظته').check()
-  await page.getByRole('button', { name: 'متابعة' }).click()
-  await expect(page.locator('main')).toBeVisible()
+  await expect(page.getByText(/كلمة السر|القفل/)).toHaveCount(0)
 })
 
-test('locks after inactivity and keeps the unfinished entry', async ({ page }) => {
+test('the debt circle follows every change at once', async ({ page }) => {
   await start(page)
-  await addCustomer(page, 'صهيب')
-  await page.getByRole('button', { name: 'تسجيل دين' }).click()
-  await page.getByLabel('مبلغ الدين بالدينار').fill('7.5')
-  // Pretend six minutes pass (the default limit is five)
-  await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 6 * 60_000 })
-  await expect(page.getByRole('button', { name: 'فتح الدفتر' })).toBeVisible({ timeout: 9000 })
-  await expect(page.locator('main')).toBeHidden()
-  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'فتح الدفتر' })).toBeVisible()
-  await page.getByLabel('كلمة السر').fill(PASSWORD)
-  await page.getByRole('button', { name: 'فتح الدفتر' }).click()
-  await expect(page.getByLabel('مبلغ الدين بالدينار')).toHaveValue('7.5')
+  const total = page.getByTestId('total')
+  await expect(total).toContainText('0.000')
+  const debt = async (jod: string) => {
+    await page.getByRole('button', { name: 'تسجيل دين' }).click()
+    await page.getByLabel('مبلغ الدين بالدينار').fill(jod)
+    await page.locator('button[type=submit]:visible').click()
+    await expect(page.getByTestId('balance')).toBeVisible()
+  }
+  await addCustomer(page, 'أحمد'); await debt('30')
+  await addCustomer(page, 'سامر'); await debt('12.5')
+  await go(page, '/'); await expect(total).toContainText('42.500')
+  // Payment
+  await go(page, '/customers'); await page.getByRole('button', { name: /أحمد/ }).click()
+  await page.getByRole('button', { name: 'تسجيل دفعة' }).click()
+  await page.getByLabel('مبلغ الدفعة', { exact: true }).fill('10')
+  await page.getByRole('dialog').getByRole('button', { name: 'تسجيل الدفعة' }).click()
+  await expect(page.getByTestId('balance')).toContainText('20.000')
+  await go(page, '/'); await expect(total).toContainText('32.500')
+  // Edit the debt from 30 to 25.250
+  await go(page, '/customers'); await page.getByRole('button', { name: /أحمد/ }).click()
+  await page.getByRole('list', { name: 'سجل العمليات' }).getByRole('button').last().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'تعديل' }).click()
+  await page.getByLabel('مبلغ الدين بالدينار').fill('25.25')
+  await page.locator('button[type=submit]:visible').click()
+  await expect(page.getByTestId('balance')).toContainText('15.250')
+  await go(page, '/'); await expect(total).toContainText('27.750')
+  // Delete the payment
+  await go(page, '/customers'); await page.getByRole('button', { name: /أحمد/ }).click()
+  await page.getByRole('list', { name: 'سجل العمليات' }).getByRole('button').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'حذف' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'حذف الدفعة' }).click()
+  await expect(page.getByTestId('balance')).toContainText('25.250')
+  await go(page, '/'); await expect(total).toContainText('37.750')
+  // An archived customer still owes the money
+  await go(page, '/customers'); await page.getByRole('button', { name: /سامر/ }).click()
+  await page.getByRole('button', { name: 'حذف' }).click()
+  await page.getByRole('button', { name: 'أرشفة العميل' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await go(page, '/'); await expect(total).toContainText('37.750')
 })
 
 test('no screen scrolls sideways and touch targets are large enough', async ({ page }) => {
@@ -292,8 +314,20 @@ test('no screen scrolls sideways and touch targets are large enough', async ({ p
     const report = await page.evaluate(() => {
       const wide = [document.documentElement, ...document.querySelectorAll<HTMLElement>('main, .scroll')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => e.className)
       const small = Array.from(document.querySelectorAll<HTMLElement>('button, a, select, input:not([type=checkbox]):not([type=file])')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 40 || r.width < 40) && !e.closest('th, p') }).map((e) => `${e.tagName} ${e.textContent || e.getAttribute('aria-label')} ${Math.round(e.getBoundingClientRect().height)}`)
-      return { wide, small }
+      // Any colour between blue-violet and pink that is not close to gray
+      const purple = new Set<string>()
+      for (const e of document.querySelectorAll('*')) for (const pseudo of [null, '::before', '::after']) {
+        const s = getComputedStyle(e, pseudo)
+        for (const v of [s.color, s.backgroundColor, s.backgroundImage, s.boxShadow, s.stroke, s.fill, s.outlineColor, s.borderTopColor]) for (const m of v.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)) {
+          const [r, g, b] = [+m[1], +m[2], +m[3]]
+          const max = Math.max(r, g, b), d = max - Math.min(r, g, b)
+          if (d < 30) continue
+          const hue = ((max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360
+          if (hue > 240 && hue < 335) purple.add(m[0])
+        }
+      }
+      return { wide, small, purple: [...purple] }
     })
-    expect(report, name).toEqual({ wide: [], small: [] })
+    expect(report, name).toEqual({ wide: [], small: [], purple: [] })
   }
 })

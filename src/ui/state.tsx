@@ -5,14 +5,14 @@ import { getSettings } from '../data/settings'
 import { matchScore } from '../domain/text'
 import { DEFAULT_SETTINGS, type Customer, type Settings } from '../domain/types'
 
-interface AppState { settings: Settings; customers: Customer[] | undefined; lock: () => void }
-const Ctx = createContext<AppState>({ settings: DEFAULT_SETTINGS, customers: undefined, lock: () => {} })
+interface AppState { settings: Settings; customers: Customer[] | undefined }
+const Ctx = createContext<AppState>({ settings: DEFAULT_SETTINGS, customers: undefined })
 export const useApp = () => useContext(Ctx)
 
-export function AppStateProvider({ lock, children }: { lock: () => void; children: ReactNode }) {
+export function AppStateProvider({ children }: { children: ReactNode }) {
   const settings = useLiveQuery(getSettings) ?? DEFAULT_SETTINGS
   const customers = useLiveQuery(() => db.customers.toArray())
-  return <Ctx.Provider value={{ settings, customers, lock }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ settings, customers }}>{children}</Ctx.Provider>
 }
 
 const collator = new Intl.Collator('ar')

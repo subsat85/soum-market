@@ -8,8 +8,6 @@ test('dialogs fit the screen', async ({ page }) => {
     const b = (await page.getByRole('dialog').boundingBox())!
     expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height).toBe(true)
   }
-  await page.goto('./')
-  await shot('setup')
   await start(page)
   await restore(page, sampleBackup())
   await shot('restore'); await fits()
