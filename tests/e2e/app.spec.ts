@@ -196,7 +196,11 @@ test('products: drag to reorder, hide, and both survive a reload', async ({ page
   await page.mouse.move(from.x + 20, from.y + 20)
   await page.mouse.down()
   await page.mouse.move(from.x + 10, from.y - 10, { steps: 4 })
-  await page.mouse.move(to.x + 20, to.y + 14, { steps: 12 })
+  // Finish above the first item: near the edge of a small screen the list scrolls during the drag
+  await page.mouse.move(to.x + 20, to.y - 30, { steps: 12 })
+  await page.waitForTimeout(300)
+  await page.mouse.move(to.x + 20, to.y - 34, { steps: 3 })
+  await page.waitForTimeout(150)
   await page.mouse.up()
   const want = ['بيض', 'حليب', 'لبن', 'لبنة', 'جبنة', 'زبدة']
   await expect.poll(order).toEqual(want)
@@ -233,7 +237,8 @@ test('statement PDF, WhatsApp fallback and offline use', async ({ page, context,
   await go(page, '/reports?customer=c0')
   await page.getByRole('button', { name: 'آخر 3 أشهر' }).click()
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تنزيل PDF' }).click()])
-  expect(dl.suggestedFilename()).toMatch(/^كشف حساب صهيب محمد \d{4}-\d\d-\d\d\.pdf$/)
+  // Safari's engine writes spaces in file names as underscores
+  expect(dl.suggestedFilename()).toMatch(/^كشف[ _]حساب[ _]صهيب[ _]محمد[ _]\d{4}-\d\d-\d\d\.pdf$/)
   expect(readFileSync(await dl.path()).subarray(0, 5).toString()).toBe('%PDF-')
   await dl.saveAs(`test-results/${test.info().project.name}.pdf`)
   await page.getByRole('button', { name: 'WhatsApp غير ظاهر؟' }).click()
