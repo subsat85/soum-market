@@ -37,6 +37,7 @@ BROWSER=webkit npm run test:e2e      # نفسها على محرّك Safari
 ## الهوية
 
 - الشعار الرسمي: `docs/brand/soum-market-original.svg`. النسخة المستخدمة `src/assets/brand/soum-market-logo.svg` هي الملف نفسه بعد قص الهوامش الفارغة فقط.
+- أيقونة التطبيق: المصدر `docs/brand/soum-market-icon-original.svg`، وكل المقاسات في `public/icons` تُولّد منه بالأمر `npm run icons`.
 - الألوان معرّفة مرة واحدة في `src/index.css`: ‏`--color-navy` (#00236F) و`--color-red` (#C62139)، ونسختها للـ PDF في `src/domain/brand.ts`.
 - اسم قاعدة البيانات والـ cache (`smart-debt-book`) لا يتغيّر مع الاسم الجديد، حتى تبقى البيانات الموجودة.
 

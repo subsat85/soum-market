@@ -22,7 +22,6 @@ it('uses the official logo artwork unchanged', () => {
   const original = paths('docs/brand/soum-market-original.svg')
   expect(original).toHaveLength(10)
   expect(paths('src/assets/brand/soum-market-logo.svg')).toEqual(original)
-  expect(paths('public/icons/favicon.svg')).toEqual(original)
   const { shapes, box } = logoShapes(readFileSync('src/assets/brand/soum-market-logo.svg', 'utf8'))
   expect(shapes.map((s) => [s.d, s.fill])).toEqual(original)
   expect(new Set(shapes.map((s) => s.fill))).toEqual(new Set([BRAND.navy, BRAND.red]))
