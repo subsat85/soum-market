@@ -28,9 +28,8 @@ function offline(): Plugin {
 }
 
 export default defineConfig({
-  // Relative URLs plus hash routing work at any address: user.github.io/any-repo-name/,
-  // a sub-folder, or a custom domain. BASE_PATH can still force an absolute base.
-  base: process.env.BASE_PATH || './',
+  // Served at https://subsat85.github.io/soum-market/. BASE_PATH overrides it for other addresses.
+  base: process.env.BASE_PATH || '/soum-market/',
   plugins: [react(), tailwindcss(), offline()],
   build: { target: ['es2022', 'safari16'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
   test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },

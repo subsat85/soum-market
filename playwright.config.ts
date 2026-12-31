@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 60_000,
   workers: 2,
   reporter: 'list',
-  use: { baseURL: 'http://localhost:4188/any-repo-name/', locale: 'ar-JO', timezoneId: 'Asia/Amman', acceptDownloads: true, actionTimeout: 10_000 },
-  webServer: { command: 'node tests/e2e/serve.mjs', url: 'http://localhost:4188/any-repo-name/', reuseExistingServer: true },
+  use: { baseURL: 'http://localhost:4188/soum-market/', locale: 'ar-JO', timezoneId: 'Asia/Amman', acceptDownloads: true, actionTimeout: 10_000 },
+  webServer: { command: 'node tests/e2e/serve.mjs', url: 'http://localhost:4188/soum-market/', reuseExistingServer: true },
   projects: [size('ipad-landscape', 1180, 760), size('ipad-portrait', 820, 1106), size('iphone', 393, 740), size('desktop', 1440, 900, false)],
 })

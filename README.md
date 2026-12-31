@@ -2,13 +2,13 @@
 
 تطبيق عربي لإدارة ديون ودفعات عملاء السوبرماركت. مصمم للـ iPad، يعمل بدون إنترنت بعد أول فتح، وكل بياناته على الجهاز نفسه.
 
-## النشر على GitHub Pages
+## النشر
 
-1. ارفع المشروع إلى فرع `main` في أي repository، بأي اسم.
-2. من **Settings ← Pages ← Source** اختر **GitHub Actions** (مرة واحدة فقط).
-3. من تبويب **Actions** شغّل **Test and deploy**، وبعدها يُنشر كل تعديل على `main` تلقائيًا إذا نجحت الاختبارات.
+الموقع: https://subsat85.github.io/soum-market/
 
-لا يوجد اسم repository أو حساب داخل الكود. الروابط نسبية (`base: './'`) والتنقل بـ hash routing، لذلك يعمل على أي عنوان أو مجلد فرعي ولا يحتاج `404.html`. لفرض مسار ثابت استخدم المتغيّر `BASE_PATH`.
+كل push على `main` يشغّل `.github/workflows/deploy.yml`: اختبارات، ثم build، ثم نشر على GitHub Pages. إذا فشل اختبار لا يُنشر شيء. مصدر Pages يجب أن يبقى **GitHub Actions**.
+
+الـ `base` في `vite.config.ts` هو `/soum-market/`. إذا تغيّر اسم الـ repository غيّره هناك وفي `tests/e2e/serve.mjs` و`playwright.config.ts`. التنقل بـ hash routing، لذلك لا حاجة إلى `404.html`.
 
 ## التشغيل والاختبار
 
