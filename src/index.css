@@ -100,12 +100,15 @@ button:disabled { cursor: default; }
 
 dialog { color: inherit; }
 dialog.modal {
-  position: fixed; top: var(--vvo); bottom: calc(100% - var(--vvh) - var(--vvo)); left: 0; right: 0; margin: auto;
-  width: min(100% - 24px, var(--modal-w, 34rem)); height: fit-content; max-height: calc(var(--vvh) - 24px);
+  position: fixed; top: calc(var(--vvo) + env(safe-area-inset-top)); bottom: max(calc(100% - var(--vvh) - var(--vvo)), env(safe-area-inset-bottom)); left: 0; right: 0; margin: auto;
+  width: min(100% - 24px, var(--modal-w, 34rem)); height: fit-content; max-height: calc(var(--vvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   padding: 0; border: 0; border-radius: 2.1rem; background: var(--color-desk); overflow: hidden;
   box-shadow: 0 30px 60px rgb(0 20 64 / .34), inset 0 1.5px 0 rgb(255 255 255 / .9);
 }
 dialog.modal[open] { display: flex; flex-direction: column; animation: pop .16s ease-out; }
+/* Payment keypad: keys grow with the free height, and never go below a comfortable 44px */
+.pay-keys { --key: clamp(2.75rem, calc((var(--vvh) - 27rem) / 4), 3.5rem); }
+@media (min-width: 740px) { .pay-keys { --key: clamp(2.75rem, calc((var(--vvh) - 16rem) / 4), 3.75rem); } }
 dialog.modal::backdrop { background: rgb(0 20 64 / .42); }
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

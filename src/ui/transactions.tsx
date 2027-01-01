@@ -1,4 +1,4 @@
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { Pencil, RotateCcw, StickyNote, Trash2 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -8,7 +8,7 @@ import { formatDateTime } from '../domain/dates'
 import { AppError } from '../domain/errors'
 import { filsToInput, formatFils, parseFils } from '../domain/money'
 import { balanceOf, type AuditEntry, type Customer, type Transaction, type TxItem } from '../domain/types'
-import { AmountInput, Confirm, cx, Field, Keypad, Modal, Money, Notice, useSubmit, useToast } from './kit'
+import { AmountInput, Confirm, cx, Keypad, Modal, Money, Notice, useSubmit, useToast } from './kit'
 
 export const typeName = (t: { type: string }) => (t.type === 'debt' ? 'دين' : 'دفعة')
 
@@ -16,6 +16,7 @@ export function PaymentModal({ customer, tx, onClose, onDone }: { customer: Cust
   const [id] = useState(newId)
   const [amount, setAmount] = useState(tx ? filsToInput(tx.amountFils) : '')
   const [notes, setNotes] = useState(tx?.notes ?? '')
+  const [showNotes, setShowNotes] = useState(!!tx?.notes)
   const { busy, error, setError, run } = useSubmit()
   const toast = useToast()
   // When editing, the old payment is given back before the new one is compared.
@@ -37,19 +38,25 @@ export function PaymentModal({ customer, tx, onClose, onDone }: { customer: Cust
   return (
     <Modal title={tx ? 'تعديل الدفعة' : `دفعة من ${customer.name}`} onClose={onClose} busy={busy} width="46rem"
       footer={<><button type="submit" form="payment-form" className="btn btn-pen flex-1" disabled={busy || !fils || over}>{tx ? 'حفظ التعديل' : 'تسجيل الدفعة'}</button><button type="button" className="btn btn-plain" disabled={busy} onClick={onClose}>إلغاء</button></>}>
-      <form id="payment-form" className="grid gap-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <div className="space-y-4">
-          <div>
-            <p className="mb-1.5 font-medium">مبلغ الدفعة <span className="font-normal text-soft">بالدينار</span></p>
-            <AmountInput label="مبلغ الدفعة" autoFocus value={amount} onChange={change} className="input !min-h-17 text-center !text-4xl font-light text-paid" />
+      {/* Amount, totals and the whole keypad come first, so the optional note can never push a key out of view */}
+      <form id="payment-form" className="pay-keys grid gap-3 md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-4" onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <div className="grid grid-cols-2 gap-3 md:col-start-1 md:grid-cols-1 md:gap-4">
+          <div className="max-md:col-span-2">
+            <p className="mb-1.5 font-medium max-md:sr-only">مبلغ الدفعة <span className="font-normal text-soft">بالدينار</span></p>
+            <AmountInput label="مبلغ الدفعة" autoFocus value={amount} onChange={change} className="input !min-h-14 !py-1 text-center !text-4xl font-light text-paid md:!min-h-17" />
           </div>
-          <button type="button" className="btn btn-plain w-full" onClick={() => change(filsToInput(due))}>كامل المستحق <Money fils={due} /></button>
-          <div className="flex items-baseline justify-between well px-5 py-3.5"><span>المتبقي بعد الدفعة</span><Money fils={over ? 0 : due - (fils ?? 0)} unit className="text-xl font-bold" /></div>
-          {over && <Notice tone="error">الدفعة أكبر من المستحق (<Money fils={due} /> د.أ).</Notice>}
-          {error && <Notice tone="error">{error}</Notice>}
+          <button type="button" className="btn btn-plain w-full !px-2 max-md:flex-col max-md:!gap-0 max-md:text-[.95rem] max-md:leading-tight" onClick={() => change(filsToInput(due))}>كامل المستحق <Money fils={due} /></button>
+          <div aria-live="polite" className={cx('well flex min-h-13 flex-wrap items-center justify-between gap-x-2 px-4 leading-tight max-md:flex-col max-md:flex-nowrap max-md:justify-center max-md:text-[.95rem] md:px-5', over && 'text-danger')}>
+            {over ? <span className="font-medium">الدفعة أكبر من المستحق</span> : <><span>المتبقي<span className="max-md:hidden"> بعد الدفعة</span></span><Money fils={due - (fils ?? 0)} className="font-bold md:text-xl" /></>}
+          </div>
         </div>
-        <Keypad value={amount} onChange={change} compact />
-        <div className="md:col-span-2"><Field label="ملاحظة" hint="اختياري">{(f) => <input id={f} className="input" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />}</Field></div>
+        <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:self-center"><Keypad value={amount} onChange={change} keyClass="h-[var(--key)]" /></div>
+        <div className="space-y-3 md:col-start-1">
+          {error && <Notice tone="error">{error}</Notice>}
+          {showNotes
+            ? <input className="input" aria-label="ملاحظة" placeholder="ملاحظة" autoFocus={!tx} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+            : <button type="button" className="btn btn-quiet !min-h-11 !px-2" onClick={() => setShowNotes(true)}><StickyNote size={19} aria-hidden />إضافة ملاحظة</button>}
+        </div>
       </form>
     </Modal>
   )

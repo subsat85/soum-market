@@ -65,12 +65,12 @@ export function Modal({ title, onClose, children, footer, width, busy }: { title
   return (
     <dialog ref={ref} className="modal" aria-labelledby={titleId} style={{ '--modal-w': width } as React.CSSProperties}
       onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }}>
-      <header className="flex items-center justify-between gap-3 py-3 ps-6 pe-3">
+      <header className="flex shrink-0 items-center justify-between gap-3 py-3 ps-6 pe-3">
         <h2 id={titleId} tabIndex={-1} className="text-xl font-bold outline-none">{title}</h2>
         <button type="button" onClick={onClose} disabled={busy} aria-label="إغلاق" className="grid size-12 place-items-center rounded-2xl text-soft shadow-soft active:shadow-pressed"><X size={24} /></button>
       </header>
-      <div className="scroll min-h-0 flex-1 px-6 pt-3 pb-6">{children}</div>
-      {footer && <footer className="flex flex-wrap gap-3 px-6 pt-3 pb-5">{footer}</footer>}
+      <div className="scroll min-h-0 flex-auto px-6 pt-3 pb-6">{children}</div>
+      {footer && <footer className="flex shrink-0 flex-wrap gap-3 px-6 pt-3 pb-5">{footer}</footer>}
     </dialog>
   )
 }
@@ -113,14 +113,14 @@ export function AmountInput({ value, onChange, id, className, onFocus, autoFocus
   )
 }
 
-export function Keypad({ value, onChange, compact }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
+export function Keypad({ value, onChange, compact, keyClass }: { value: string; onChange: (v: string) => void; compact?: boolean; keyClass?: string }) {
   const press = (k: string) => onChange(k === 'del' ? value.slice(0, -1) : cleanAmountText(value + k))
   return (
     <div className="keypad grid grid-cols-3 gap-3" dir="ltr">
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
         <button key={k} type="button" tabIndex={-1} aria-label={k === 'del' ? 'مسح آخر رقم' : k === '.' ? 'فاصلة عشرية' : k}
           onPointerDown={(e) => e.preventDefault()} onClick={() => press(k)}
-          className={cx('grid place-items-center rounded-[1.1rem] bg-desk text-2xl shadow-soft active:shadow-pressed', compact ? 'h-11' : 'h-12')}>
+          className={cx('grid place-items-center rounded-[1.1rem] bg-desk text-2xl shadow-soft active:shadow-pressed', keyClass ?? (compact ? 'h-11' : 'h-12'))}>
           {k === 'del' ? <Delete size={24} /> : k}
         </button>
       ))}
