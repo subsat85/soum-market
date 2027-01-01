@@ -108,3 +108,13 @@ test('while a note is typed the dialog stays above the system keyboard, then rec
   await page.getByRole('dialog').evaluate((d) => d.querySelector('.scroll')!.scrollTo(0, 0))
   expect(await hidden(page)).toEqual([])
 })
+
+test('dialogs never collapse to their header and footer', async ({ page }) => {
+  // Seen on a real iPad: older Safari read the body's 0% flex basis as zero height, which left
+  // a 192px dialog with one clipped row of keys. The body must be sized by its content.
+  await openPayment(page)
+  const body = page.getByRole('dialog').locator('.scroll')
+  expect(await body.evaluate((e) => getComputedStyle(e).flexBasis)).toBe('auto')
+  const [shown, content] = await body.evaluate((e) => [e.clientHeight, e.scrollHeight])
+  expect(content - shown).toBeLessThanOrEqual(1)
+})
